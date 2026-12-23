@@ -36,11 +36,11 @@ async function choose({ask, until}, mode) {
     if (!button || button.disabled) return false; button.click(); return true;`));
 }
 
-/** 网站收齐以后，段数、时长、每一段的内容都要和手机里的一样。 */
+/** 网站收齐以后，段数、时长、每一段的内容都要和手机里的一样。日记当场就转成文字，长录音先排队等后台转写。 */
 async function arrived({site, until}, take) {
   const remote = await until('网站收齐', async () => {
     const {data} = await (await site.read('/recordings/' + take.id)).json();
-    return ['done', 'failed'].includes(data?.status) && data;
+    return (['done', 'failed'].includes(data?.status) || data?.status_label === '原声已保存，等待后台转写') && data;
   });
   must(remote.duration_ms === take.saved, `时长对不上：手机 ${take.saved}，网站 ${remote.duration_ms}`);
   must(remote.segments.length === take.parts.length, `段数对不上：手机 ${take.parts.length}，网站 ${remote.segments.length}`);
@@ -167,7 +167,10 @@ export const recordingStages = [
       must(!site.calls.some(call => call.path.includes(take.id)), '还没选类别就传上去了');
       await choose(tools, 'long');
       const remote = await arrived(tools, take);
-      must(remote.status === 'done' && remote.organized, '网站没整理出来：' + remote.status_label);
+      must(remote.status === 'transcribing', '长录音应该排队等转写，实际是：' + remote.status_label);
+      const waiting = await until('手机记下网站收齐了', async () => { const [now] = await device.takes(); return now?.site && now; });
+      must(waiting.label === '原声已保存，等待后台转写' && !waiting.error, '手机上写的不对：' + JSON.stringify(waiting));
+      await site.transcribe(take.id);
       must((await device.takes()).length === 1, '还没归档，手机里的原声就没了');
       await site.archive(take.id, take.parts.map((part, index) => ({seq: index + 1, sha256: part.sha})));
       await ask(command('retry', take.id));

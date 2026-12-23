@@ -5,7 +5,8 @@ export const shellStages = [
   {name: '5-shell', after: '4-online-again', title: '确认框和改名框、一次下几个文件、网页用麦克风、返回、版本卡片',
     async act({ask, press, until, picture, device, look}) {
       const asks = async (code, answer, text) => {
-        await ask(`setTimeout(() => { window.said = JSON.stringify(${code}); }); return true;`);
+        // 等这句“收到”先送出来再弹：框一弹，网页就整个停住，什么都送不出来了。
+        await ask(`setTimeout(() => { window.said = JSON.stringify(${code}); }, 500); return true;`);
         await until('弹出来', async () => (await look()).question);
         await press(answer, text);
         return until('网页收到回答', async () => { const said = await ask('const said = window.said; window.said = undefined; return said;'); return said && {said}; });
