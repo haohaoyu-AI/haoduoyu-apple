@@ -1,4 +1,5 @@
 import ActivityKit
+import Foundation
 
 /// 录音时锁屏和灵动岛上的计时。
 @MainActor

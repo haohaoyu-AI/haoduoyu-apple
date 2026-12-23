@@ -288,9 +288,9 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
     private func watchPage() {
         guard recorder.liveID != nil else { return }
         drawn = false
-        Task {
+        Task { [weak self] in
             try? await Task.sleep(for: .seconds(6))
-            guard !drawn, let id = recorder.liveID, UIApplication.shared.applicationState == .active, let host = shell.topController else { return }
+            guard let self, !drawn, let id = recorder.liveID, UIApplication.shared.applicationState == .active, let host = shell.topController else { return }
             let alert = UIAlertController(title: recorder.isRecording ? "长录音" : "录音已暂停", message: "页面还没准备好，你可以在这里结束录音。", preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "返回", style: .cancel))
             alert.addAction(UIAlertAction(title: "结束录音", style: .default) { [weak self] _ in try? self?.recorder.finish(id) })

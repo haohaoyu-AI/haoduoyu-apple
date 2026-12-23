@@ -1,6 +1,7 @@
 import WebKit
 
 /// 随 App 带着、注入网页的脚本。写成 {NAME} 的地方填进 JSON，网页里拿到的就是现成的值。
+@MainActor
 enum PageScript {
     static func load(_ name: String, _ values: [String: any Encodable] = [:]) -> WKUserScript {
         guard let file = Bundle.main.url(forResource: name, withExtension: "js"), var text = try? String(contentsOf: file, encoding: .utf8) else {

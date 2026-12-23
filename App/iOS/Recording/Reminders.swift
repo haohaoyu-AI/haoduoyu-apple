@@ -1,3 +1,4 @@
+import Foundation
 import UserNotifications
 
 /// 录音意外停了要让人知道：手机多半在口袋里。

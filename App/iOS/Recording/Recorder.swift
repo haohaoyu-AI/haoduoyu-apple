@@ -26,6 +26,8 @@ final class Recorder {
     private var interrupted = false
     private var stoppedAt = Date.now
     private var comeback: Task<Void, Never>?
+    /// 自己接上以后，说一声中间缺了多久。只说十分钟，也不存盘：App 要是接着被关掉，重开时该说的是“上次中断”。
+    private var gap = (words: "", until: Date.distantPast)
     private var deaf = false
 
     init(store: TakeStore, source: any SoundSource, reminders: Reminders) {
@@ -51,7 +53,7 @@ final class Recorder {
         if deaf { return "麦克风没有收到声音，正在重试。录音还在继续。" }
         if progress.lastPart { return "暂停次数较多，下一次暂停或几分钟后将自动结束。" }
         if progress.elapsed >= TakeStore.longest - 300_000 { return "快满 3 小时了，录满会自动结束并整理。" }
-        return ""
+        return gap.until > .now ? gap.words : ""
     }
 
     // MARK: 人点的
@@ -103,6 +105,7 @@ final class Recorder {
         self.writer = writer
         _ = try? store.update(id) { $0.tip = "" }
         alarm = ""
+        gap.until = .distantPast
         interrupted = false
         deaf = false
         reminders.cancel()
@@ -187,7 +190,7 @@ final class Recorder {
                 let away = Int(Date.now.timeIntervalSince(stoppedAt))
                 guard (try? open(id)) != nil else { continue }
                 // 中间断过，要让人知道缺了多少。
-                _ = try? store.update(id) { $0.tip = "刚才中断了\(away < 60 ? " \(max(1, away)) 秒" : " \(away / 60) 分钟")，已自动接着录。" }
+                gap = ("刚才中断了\(away < 60 ? " \(max(1, away)) 秒" : " \(away / 60) 分钟")，已自动接着录。", Date.now.addingTimeInterval(600))
                 return changed()
             }
             guard let self, !Task.isCancelled, interrupted, liveID == id else { return }
