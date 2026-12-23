@@ -36,12 +36,12 @@ async function choose({ask, until}, mode) {
     if (!button || button.disabled) return false; button.click(); return true;`));
 }
 
-/** 网站收齐以后，段数、时长、每一段的内容都要和手机里的一样。日记当场就转成文字，长录音先排队等后台转写。 */
+/** 网站收齐以后，段数、时长、每一段的内容都要和手机里的一样。 */
 async function arrived({site, until}, take) {
   const remote = await until('网站收齐', async () => {
     const {data} = await (await site.read('/recordings/' + take.id)).json();
-    return (['done', 'failed'].includes(data?.status) || data?.status_label === '原声已保存，等待后台转写') && data;
-  });
+    return ['done', 'failed'].includes(data?.status) ? data : `网站上现在是：${data?.status ?? '还没有'} ${data?.status_label ?? ''}`;
+  }, found => typeof found === 'object');
   must(remote.duration_ms === take.saved, `时长对不上：手机 ${take.saved}，网站 ${remote.duration_ms}`);
   must(remote.segments.length === take.parts.length, `段数对不上：手机 ${take.parts.length}，网站 ${remote.segments.length}`);
   for (const [index, part] of take.parts.entries()) {
@@ -166,11 +166,13 @@ export const recordingStages = [
       const [take] = await device.takes();
       must(!site.calls.some(call => call.path.includes(take.id)), '还没选类别就传上去了');
       await choose(tools, 'long');
+      // 开着登录的网站不当场转长录音，收齐后等后台的程序来取。替它取一趟、把文字交回去。
+      await until('网站收齐原声、排上转文字的队', () => site.transcribe(take.id));
       const remote = await arrived(tools, take);
-      must(remote.status === 'transcribing', '长录音应该排队等转写，实际是：' + remote.status_label);
-      const waiting = await until('手机记下网站收齐了', async () => { const [now] = await device.takes(); return now?.site && now; });
-      must(waiting.label === '原声已保存，等待后台转写' && !waiting.error, '手机上写的不对：' + JSON.stringify(waiting));
-      await site.transcribe(take.id);
+      must(remote.status === 'done' && remote.transcript, '网站没拿到文字：' + remote.status_label);
+      // 手机那边也要记成“收齐了”，不能当成没传完，一直重试。
+      const told = await until('手机记下网站收齐了', async () => { const [now] = await device.takes(); return now?.site && now; });
+      must(!told.error && !told.blocked, '手机上写的不对：' + JSON.stringify(told));
       must((await device.takes()).length === 1, '还没归档，手机里的原声就没了');
       await site.archive(take.id, take.parts.map((part, index) => ({seq: index + 1, sha256: part.sha})));
       await ask(command('retry', take.id));
@@ -211,7 +213,20 @@ export const recordingStages = [
           form.elements[name].dispatchEvent(new Event('input', {bubbles: true}));
         }
         form.requestSubmit(); return true;`);
-      await until('登回来接得上', async () => (await ask(look)).button === '继续');
+      // 等不到的时候说清楚卡在哪一环：网页认不认人、手机认不认人、那段录音还在不在、再问一次出不出来。
+      let tries = 0, nudged = '', stuck = '';
+      await until('登回来接得上', async () => {
+        const now = await ask(look);
+        if (now.button === '继续') return now;
+        if (++tries === 60) nudged = await ask(command('snapshot', '')) && '，已替网页再问过一次';
+        const page = await ask(`const session = (() => { try { return JSON.parse(localStorage.getItem('haoduoyu.session.v1'))?.me; } catch { return null; } })();
+          return {recorder: typeof window.__phoneRecorder, owner: Boolean(window.__recordingOwner?.()), saved: Boolean(session), scope: Boolean(session?.recordingScope),
+            grant: Object.keys(localStorage).some(key => key.startsWith('haoduoyu:lecture:')), page: new URLSearchParams(location.search).get('page')};`);
+        const takes = (await device.takes()).map(take => ({mine: take.id === kept.id, ended: Boolean(take.ended), saved: take.saved}));
+        return stuck = `网页上 ${JSON.stringify({open: now.open, button: now.button, login: now.login, choice: now.choice.slice(0, 20)})}，网页认人 ${JSON.stringify(page)}，手机${await device.owner() ? '认得人' : '没认人'}，手机里 ${JSON.stringify(takes)}${nudged}`;
+      }, found => typeof found === 'object');
+      // 要测试替网页多问一次才出来，就是 App 登回来以后漏了一次通知，不能算过。
+      must(!nudged, `登回来一分钟没接上，替网页再问一次才出来。问之前：${stuck}`);
       await finish(tools);
       await ask(command('delete', kept.id));
       await until('删掉', async () => !(await device.takes()).some(take => take.id === kept.id));

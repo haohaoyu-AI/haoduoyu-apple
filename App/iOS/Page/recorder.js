@@ -315,8 +315,16 @@
     paint();
     return true;
   };
+  let early = 0;
   window.__phoneRecorder = snapshot => {
-    if (!snapshot || snapshot.owner !== window.__recordingOwner() || find('#login-form')) { reset(); return; }
+    if (!snapshot || snapshot.owner !== window.__recordingOwner() || find('#login-form')) {
+      reset();
+      // iOS：刚登录时，App 的通知可能比网页收起登录框、存好登录身份早到。这一条只能作废，
+      // 过半秒再问 App 一次（最多十秒），不然没录完的那段要等换页才显示。App 没认人时不会回答。
+      if (snapshot && early++ < 20) timer = setTimeout(() => command('snapshot'), 500);
+      return;
+    }
+    early = 0;
     if (owner && owner !== snapshot.owner) reset();
     owner = snapshot.owner;
     const rows = snapshot.rows;

@@ -80,6 +80,8 @@ function phoneDriver({udid, label}, shots) {
     owner: () => readFile(join(data, 'Library/Application Support/Recordings/owner'), 'utf8'),
     /** 假装来电，或者挂断。合成的声音认这个文件。 */
     call: ringing => ringing ? writeFile(join(data, 'Documents/probe/interrupt'), '') : rm(join(data, 'Documents/probe/interrupt')),
+    /** 像系统内存不够时那样，把网页那个进程关掉。模拟器里的它就是这台 Mac 上的一个普通进程。 */
+    killPage: () => run('pkill', ['-9', '-f', 'com.apple.WebKit.WebContent'], limit(1)),
     leave: () => simctl('launch', udid, 'com.apple.Preferences'),
     back: () => simctl('launch', udid, BUNDLE),
     /** 下好了、还没交给人的文件。 */
@@ -160,7 +162,7 @@ const stages = [
     expect: state => shown(state) && state.submitted && state.serviceWorkerActive && state.caches > 0,
     also: calls => answered(calls, '/api/v1/auth/login') || '网站没收到登录',
     // 第一次登录后不用重开，小组件就要有内容、录音就要能用。只在这一步查得到：别的步骤都是重新打开过的。
-    ...(phone ? {async act({until, device, ask}) {
+    ...(phone ? {async act({until, device}) {
       await until('刚登录，小组件就有待办', async () => (await device.today())?.rows?.length > 0);
       await until('刚登录，录音就认得人', async () => Boolean(await device.owner()));
       await sleep(5000);
@@ -194,7 +196,7 @@ if (only) {
   console.log('这一轮只走：' + stages.map(stage => stage.name).join('、'));
 }
 
-let asked = Date.now();
+let asked = Date.now(), probing = '';
 /** 在 App 的网页里跑一段脚本，等它的回答。给了 native 就不碰网页，替人点原生的东西。 */
 async function ask(code, native) {
   const id = ++asked;
@@ -205,15 +207,17 @@ async function ask(code, native) {
     if (answer.error) throw new Error('网页里出错：' + oneLine(answer.error));
     return answer.value;
   }
-  throw new Error('网页一分钟没有回答');
+  // 说清楚是哪一句没回答、当时 App 是什么样，不然只能猜。
+  const state = await device.read(probing).catch(() => null);
+  throw new Error(`${native ? `点“${native}”` : '网页'}一分钟没有回答：${oneLine(code).slice(0, 80)}；当时 ${JSON.stringify(state && {phase: state.phase, view: state.view, question: state.question, elapsed: state.elapsed})}`);
 }
 
-/** 反复看，直到看到想要的。 */
-async function until(what, check) {
+/** 反复看，直到看到想要的。给了 found，就由它说看到的算不算；不算的那句话留着，等不到时一起报出来。 */
+async function until(what, check, found = Boolean) {
   let last;
   for (const end = Date.now() + patience; Date.now() < end; await sleep(500)) {
     try { last = await check(); } catch (error) { last = '出错：' + oneLine(error); continue; }
-    if (last) return last;
+    if (found(last)) return last;
   }
   throw new Error(`没等到“${what}”${typeof last === 'string' ? '，' + last : ''}`);
 }
@@ -229,6 +233,7 @@ async function walk(stage) {
   await (stage.online ? site.online() : site.offline());
   if (await listening() !== stage.online) throw new Error('假数据网站的开关没生效');
   const before = site.calls.length;
+  probing = stage.name;
   let state = null, broken = '';
   const look = async () => { try { state = await device.read(stage.name); } catch { /* 还没写出来 */ } };
   const asExpected = () => Boolean(state && stage.expect(state));
@@ -241,11 +246,15 @@ async function walk(stage) {
     await look();
     if (asExpected() && (stage.act || served() === true)) break;
   }
+  // 要动手的步骤等网页真的出来再动：还在加载时网页会自己换一次页面，这时候问它的话会跟着旧页面一起没了。
+  if (!broken && stage.act && phone) for (const end = Date.now() + 30_000; asExpected() && state.phase !== 'ready' && Date.now() < end; await sleep(500)) await look();
   if (!broken && stage.act && asExpected()) {
     // 直接杀掉再打开，和被系统关掉、没电是一回事。
     const relaunch = async () => { await device.quit(false); await launch(); };
     const press = (button, text = '') => ask(text, button);
     try { await stage.act({ask, press, until, device, site, relaunch, look: () => device.read(stage.name), picture: device.picture}); } catch (error) { broken = oneLine(error); }
+    // 没走通也再看一眼，留下的是出事时的样子，不是刚开始的样子。
+    if (broken) await look();
   }
   if (!broken && asExpected()) {
     // 等登录凭证和离线数据写进磁盘，再看一眼：中途退出、跳回登录框、换成“连不上”的，都不算通过。
