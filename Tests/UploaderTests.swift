@@ -170,6 +170,32 @@ final class UploaderTests: FolderTestCase {
         XCTAssertEqual(store.read(id)?.site, true)
     }
 
+    /// 叫的人手里拿着系统给的后台时间，早返回就等于早还回去：不管谁叫，都要等真的传完。
+    func testEveryCallerWaitsUntilTheSoundIsUp() async throws {
+        try put(id, seconds: [2, 2])
+        let uploader = makeUploader(), store = self.store!, id = self.id
+        await withTaskGroup(of: Bool.self) { group in
+            for _ in 1...4 {
+                group.addTask {
+                    await uploader.wake()
+                    return store.read(id)?.site == true
+                }
+            }
+            for await arrived in group { XCTAssertTrue(arrived, "没传完就回来了") }
+        }
+        XCTAssertEqual(site.log.filter { $0 == "POST /recordings" }.count, 1)
+    }
+
+    /// 传到一半，人在网站上把它删了：说清楚，手机里的留着。
+    func testARecordingDeletedOnTheSiteWhileItIsBeingSent() async throws {
+        try put(id, seconds: [2, 2])
+        site.trouble = { $0.hasSuffix("segments/2") ? (409, "DELETED", nil) : nil }
+        await makeUploader().wake()
+        XCTAssertEqual(store.read(id)?.error, "网站已删除，请在最近删除找回或确认删除手机原声")
+        XCTAssertEqual(store.read(id)?.blocked, true)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: store.audio(id, 2).path))
+    }
+
     /// 手机一点空间都没有：记不下“过一会儿再试”，也不能不停地重来。
     func testAFullPhoneDoesNotMakeTheUploaderSpin() async throws {
         try put(id, seconds: [2])

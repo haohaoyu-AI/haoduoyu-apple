@@ -94,6 +94,7 @@ actor Uploader {
         case "PAUSED": return postpone(id, "网站暂时不能接收，稍后自动补传", 3600)
         // 登录的不是原来那个人。什么都没传出去，等原来的人登录回来自己接着传。
         case "ACCOUNT", "RECORDING_OWNER_CHANGED": return waitForLogin(id)
+        case "DELETED": return goneFromSite(id)
         case "NOT_FOUND" where store.read(id)?.created == true: return goneFromSite(id)
         default: break
         }
