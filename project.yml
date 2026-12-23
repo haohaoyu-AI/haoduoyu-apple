@@ -15,7 +15,7 @@ targets:
   Haoduoyu-iOS:
     type: application
     platform: iOS
-    sources: [App/Shared, App/iOS]
+    sources: [Core, App/Shared, App/iOS]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: xyz.haoduoyu.apple
@@ -28,7 +28,7 @@ targets:
   Haoduoyu-macOS:
     type: application
     platform: macOS
-    sources: [App/Shared, App/macOS]
+    sources: [Core, App/Shared, App/macOS]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: xyz.haoduoyu.apple
@@ -38,7 +38,20 @@ targets:
       configs:
         Debug: {INFOPLIST_FILE: App/Config/macOS-Debug.plist}
         Release: {INFOPLIST_FILE: App/Config/macOS.plist}
+  # 不用打开 App 的测试，直接在云端 Mac 上跑，几分钟就有结果。
+  CoreTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Core, Tests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: xyz.haoduoyu.apple.tests
+        GENERATE_INFOPLIST_FILE: "YES"
+        CODE_SIGN_IDENTITY: "-"
 schemes:
+  CoreTests:
+    build: {targets: {CoreTests: [test]}}
+    test: {config: Debug, targets: [CoreTests]}
   Haoduoyu-iOS:
     build: {targets: {Haoduoyu-iOS: all}}
     run: {config: Debug}
