@@ -27,6 +27,20 @@ class FolderTestCase: XCTestCase {
         }
     }
 
+    /// 一段沙沙声，每次都一样。纯音很省地方，压出来有多大说不准；沙沙声压不小，正好是说好的码率。
+    func hiss(seconds: Double, block: Int = 8000) -> [AVAudioPCMBuffer] {
+        var state: UInt32 = 1
+        return stride(from: 0, to: Int(seconds * Double(AACEncoder.sampleRate)), by: block).map { _ in
+            let buffer = AVAudioPCMBuffer(pcmFormat: AACEncoder.pcm, frameCapacity: AVAudioFrameCount(block))!
+            buffer.frameLength = AVAudioFrameCount(block)
+            for index in 0..<block {
+                state = state &* 1_664_525 &+ 1_013_904_223
+                buffer.int16ChannelData![0][index] = Int16(truncatingIfNeeded: state >> 18) - 8192
+            }
+            return buffer
+        }
+    }
+
     struct Heard { let seconds: Double, loudness: Double, hertz: Double }
 
     /// 用系统自己的解码器读回来：时长、响度、音高（数过零点）。掐头去尾，不算编码器开头那一点空白。

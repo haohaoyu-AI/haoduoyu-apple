@@ -28,8 +28,10 @@ jobs:
       - name: 单元测试
         run: |
           set -o pipefail
-          xcodebuild test -quiet -project Haoduoyu.xcodeproj -scheme CoreTests \
-            -destination "platform=macOS" -derivedDataPath tests 2>&1 | tee tests.log
+          about=(-project Haoduoyu.xcodeproj -scheme CoreTests -destination "platform=macOS" -derivedDataPath tests)
+          xcodebuild build-for-testing -quiet "${about[@]}" 2>&1 | tee tests.log
+          # 这一步不加 -quiet：哪个测试没过、差在哪里，只有完整的输出里才写。
+          xcodebuild test-without-building "${about[@]}" 2>&1 | tee -a tests.log
       - name: 试编 iPhone 版
         if: ${{ !cancelled() }}
         run: |

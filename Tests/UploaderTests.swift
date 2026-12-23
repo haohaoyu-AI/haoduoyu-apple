@@ -23,12 +23,13 @@ final class UploaderTests: FolderTestCase {
                         cookie: { login.withLock { $0 } }, now: { clock.withLock { $0 } })
     }
 
-    /// 直接放好几段封好的声音，不经过录音。
-    private func put(_ id: String, seconds: [Double], mode: Take.Mode? = .long, at time: Double = 1_798_000_000) throws {
+    /// 直接放好几段封好的声音，不经过录音。big：压出来要够大，得分成几小块传。
+    private func put(_ id: String, seconds: [Double], mode: Take.Mode? = .long, at time: Double = 1_798_000_000, big: Bool = false) throws {
         try store.create(id, title: "课", at: Date(timeIntervalSince1970: time))
         for (index, length) in seconds.enumerated() {
             let encoder = try AACEncoder()
-            let packets = try tone(300 + Double(index) * 50, seconds: length).flatMap { try encoder.encode($0) } + encoder.encode(nil)
+            let sound = big ? hiss(seconds: length) : tone(300 + Double(index) * 50, seconds: length)
+            let packets = try sound.flatMap { try encoder.encode($0) } + encoder.encode(nil)
             try store.seal(id, packets: packets, duration: Int(length * 1000))
         }
         try store.end(id)
@@ -172,9 +173,9 @@ final class UploaderTests: FolderTestCase {
     // MARK: 大文件分小块
 
     func testAFullPartGoesInBlocksAndResumesAtTheMissingOne() async throws {
-        try put(id, seconds: [40])
+        try put(id, seconds: [40], big: true)
         let size = try XCTUnwrap(store.read(id)?.parts.first?.size), count = (size + 65_535) / 65_536
-        XCTAssertGreaterThan(count, 2)
+        XCTAssertGreaterThan(count, 2, "压出来 \(size) 个字节，不够分块")
         site.trouble = { $0.hasSuffix("/parts/1") ? (503, "", nil) : nil }
         await makeUploader().wake()
         XCTAssertEqual(store.read(id)?.block, 1)
@@ -191,11 +192,12 @@ final class UploaderTests: FolderTestCase {
     }
 
     func testBlocksTheSiteLostAreSentAgain() async throws {
-        try put(id, seconds: [40])
+        try put(id, seconds: [40], big: true)
         let site = self.site!, id = self.id
         site.before = { if $0 == "PUT /recordings/\(id)/segments/1" { site.rows[id]?.blocks["1/0"] = nil } }
         await makeUploader().wake()
         XCTAssertEqual(store.read(id)?.block, 0)
+        XCTAssertEqual(store.read(id)?.site, false)
         site.before = { _ in }
         clock.withLock { $0 += 60_000 }
         await makeUploader().wake()
