@@ -248,6 +248,7 @@ final class WebShell: NSObject {
             if fields["kind"] as? String == "alarm" { UINotificationFeedbackGenerator().notificationOccurred(.success) }
             else { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
             #endif
+            break
         default: break
         }
     }

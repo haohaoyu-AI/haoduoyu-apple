@@ -119,9 +119,9 @@ enum Probe {
 
     private static func sheetOpen(_ shell: WebShell) -> Bool {
         #if os(iOS)
-        shell.topController is UIActivityViewController
+        return shell.topController is UIActivityViewController
         #else
-        false
+        return false
         #endif
     }
 
