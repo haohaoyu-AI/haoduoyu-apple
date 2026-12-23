@@ -10,6 +10,7 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     GENERATE_INFOPLIST_FILE: "NO"
     ENABLE_DEBUG_DYLIB: "NO"
+    HDY_BUILD_TIME: ""
     CODE_SIGN_STYLE: Manual
 targets:
   Haoduoyu-iOS:

@@ -69,3 +69,33 @@ final class AudioTests: FolderTestCase {
         XCTAssertEqual(try Data(contentsOf: url), Data([9]))
     }
 }
+
+final class ResamplerTests: FolderTestCase {
+    /// 各种麦克风给的格式：音高、响度、时长换过来都要对。
+    func testEveryMicrophoneFormatBecomesTheSameTone() throws {
+        for (rate, channels) in [(48_000.0, 1), (48_000, 2), (44_100, 1), (24_000, 1), (16_000, 1), (8000, 1)] as [(Double, AVAudioChannelCount)] {
+            let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: channels)!
+            let resampler = try XCTUnwrap(Resampler(from: format))
+            var samples: [Int16] = []
+            let block = 1024, blocks = Int(rate * 4) / block
+            for index in 0..<blocks {
+                let sound = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(block))!
+                sound.frameLength = AVAudioFrameCount(block)
+                for frame in 0..<block {
+                    let value = Float(0.4 * sin(2 * Double.pi * 500 * Double(index * block + frame) / rate))
+                    for channel in 0..<Int(channels) { sound.floatChannelData![channel][frame] = value }
+                }
+                if let result = resampler.convert(sound) {
+                    samples += UnsafeBufferPointer(start: result.int16ChannelData![0], count: Int(result.frameLength))
+                }
+            }
+            let seconds = Double(blocks * block) / rate
+            XCTAssertEqual(Double(samples.count) / 16_000, seconds, accuracy: 0.05, "\(rate) \(channels)")
+            let middle = samples.dropFirst(3200).dropLast(3200)
+            let crossings = zip(middle, middle.dropFirst()).reduce(0) { $0 + (($1.0 < 0) != ($1.1 < 0) ? 1 : 0) }
+            XCTAssertEqual(Double(crossings) / 2 / (Double(middle.count) / 16_000), 500, accuracy: 3, "\(rate) \(channels)")
+            let loudness = (middle.reduce(0.0) { $0 + Double($1) * Double($1) } / Double(middle.count)).squareRoot() / 32_768
+            XCTAssertEqual(loudness, 0.4 / 2.0.squareRoot(), accuracy: 0.03, "\(rate) \(channels)")
+        }
+    }
+}

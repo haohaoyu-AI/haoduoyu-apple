@@ -1,0 +1,278 @@
+import AVKit
+import UIKit
+import WebKit
+
+/// 网页和录音之间的接头。网页只说“要什么”，能不能做、算不算数都在这里判断。
+/// 规矩和安卓版一致：先绑定现在是谁，对不上的一律不显示、不上传。
+@MainActor
+final class RecordingBridge: NSObject, WKScriptMessageHandler {
+    private unowned let shell: WebShell
+    private let store: TakeStore
+    private let recorder: Recorder
+    private let reminders: Reminders
+    private let uploads: Uploads
+    /// 登录没了、待办变了，小组件也要知道。
+    var signedOut: () -> Void = {}
+    var todosChanged: () -> Void = {}
+
+    // 网页这次绑定的是谁。三样齐全才算数。
+    private var account = "", person = "", grant = ""
+    private var binding = 0
+    private var asking = false
+    /// 让网页把录音界面展开，比如从提醒点进来、或录音意外停了。
+    private var showRecorder = false
+    private var alarmShown = false
+    private var noticesAllowed = true
+    private var levels: Task<Void, Never>?
+    private var levelRun = 0
+    private weak var player: AVPlayerViewController?
+
+    init(shell: WebShell, store: TakeStore, recorder: Recorder, reminders: Reminders, uploads: Uploads) {
+        self.shell = shell
+        self.store = store
+        self.recorder = recorder
+        self.reminders = reminders
+        self.uploads = uploads
+        super.init()
+        recorder.changed = { [weak self] in self?.report() }
+        uploads.changed = { [weak self] in self?.report() }
+    }
+
+    private var web: WKWebView { shell.web }
+    private var onSite: Bool { web.url.map(Site.owns) ?? false }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, onSite, let text = message.body as? String,
+              let fields = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] else { return }
+        let command = Reply(fields: fields)
+        switch command.text("type") {
+        case "lecture": command.text("action") == "bind" ? bind(command) : run(command)
+        case "page":
+            if command.text("login") == "lost" { signOut() }
+            if command.text("todos") == "changed" || command.text("login") == "check" { todosChanged() }
+        default: break
+        }
+    }
+
+    // MARK: 现在是谁
+
+    private func bind(_ command: Reply) {
+        binding += 1
+        let ticket = binding
+        Task {
+            // 网页说的账号，要和它自己存的登录身份对得上。
+            let value = try? await web.callAsyncJavaScript("return window.__recordingOwner?.() ?? ''", contentWorld: .page) as? String
+            guard ticket == binding, onSite else { return }
+            guard let value, value.wholeMatch(of: /[0-9a-f]{64}/) != nil else { return signOut() }
+            person = value
+            account = command.text("account")
+            grant = command.text("scope")
+            settle(offline: command.flag("offline"))
+        }
+    }
+
+    private var claimed: String { Uploader.owner(origin: SiteClient(origin: Site.origin.absoluteString).origin, account: account, recordingScope: person, grant: grant) }
+
+    private func settle(offline: Bool) {
+        let old = store.owner, valid = !account.isEmpty && TakeStore.valid(grant)
+        // 断网时没法向网站核实，只认和上次一模一样的身份。
+        guard valid, !offline || claimed == old else {
+            let sameperson = old.hasPrefix(claimed.dropLast(grant.count))
+            grant = ""
+            resetPage()
+            if !offline || !sameperson {
+                try? store.setOwner("")
+                recorder.freeze()
+            }
+            return
+        }
+        if claimed != old {
+            player?.dismiss(animated: false)
+            recorder.freeze()
+            do { try store.setOwner(claimed) } catch {
+                grant = ""
+                return
+            }
+        }
+        for take in store.mine() where !take.ended && recorder.liveID != take.id { try? store.recover(take.id) }
+        uploads.signedIn()
+        report()
+    }
+
+    func signOut() {
+        binding += 1
+        account = ""
+        person = ""
+        grant = ""
+        player?.dismiss(animated: false)
+        resetPage()
+        try? store.setOwner("")
+        recorder.freeze()
+        signedOut()
+    }
+
+    private var bound: Bool { !grant.isEmpty && store.owner == claimed }
+
+    private func resetPage() {
+        guard onSite else { return }
+        web.evaluateJavaScript("window.dispatchEvent(new Event('haoduoyu:lecture-reset'))")
+    }
+
+    // MARK: 网页要做什么
+
+    private func run(_ command: Reply) {
+        let action = command.text("action"), id = command.text("id")
+        if action == "logout" { return signOut() }
+        guard bound else { return }
+        if action == "snapshot" {
+            if command.flag("level") { pushLevels() } else { levels?.cancel() }
+            return report()
+        }
+        guard TakeStore.valid(id) else { return }
+        do {
+            switch action {
+            case "start", "resume": return begin(id, fresh: action == "start", title: command.text("title"))
+            case "listen": return listen(id)
+            case "pause":
+                recorder.pause(id)
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            case "finish":
+                guard let take = store.read(id), store.owns(take), !take.ended else { break }
+                try recorder.finish(id)
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            case "defer", "classify":
+                guard let take = store.read(id), store.owns(take), take.ended, take.isPending, take.saved > 0 else { break }
+                try store.update(id) { $0.deferred = action == "defer" }
+            case "choose":
+                if let mode = Take.Mode(rawValue: command.text("mode")), try store.choose(id, mode) { uploads.go(byHand: true) }
+            case "retry": if try store.requestRetry(id) { uploads.go(byHand: true) }
+            case "delete":
+                try store.requestDelete(id, version: command.number("version"))
+                uploads.go()
+            default: break
+            }
+        } catch { complain(error) }
+        report()
+    }
+
+    private func begin(_ id: String, fresh: Bool, title: String) {
+        guard !asking else { return }
+        asking = true
+        Task {
+            defer { asking = false }
+            guard await AVAudioApplication.requestRecordPermission() else {
+                await askForMicrophone()
+                return report()
+            }
+            if !UserDefaults.standard.bool(forKey: "asked-notices") {
+                UserDefaults.standard.set(true, forKey: "asked-notices")
+                await reminders.ask()
+            }
+            // 等人点“允许”的工夫，可能已经退出登录了。
+            guard bound else { return }
+            do {
+                if fresh {
+                    guard store.current == nil, recorder.liveID == nil else { return report() }
+                    guard store.freeSpace >= TakeStore.spaceToStart else { throw TakeStore.Problem(text: "请先腾出 100 MB 空间再录") }
+                    let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard name.count <= 40 else { throw TakeStore.Problem(text: "课名请控制在 40 字以内") }
+                    try store.create(id, title: name)
+                }
+                player?.dismiss(animated: false)
+                try recorder.start(id)
+                showRecorder = true
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            } catch { complain(error) }
+            report()
+        }
+    }
+
+    private func complain(_ error: any Error) {
+        let text = (error as? TakeStore.Problem)?.text ?? "没能完成，请检查麦克风权限和手机空间。"
+        Task { await shell.tell(text) }
+    }
+
+    private func askForMicrophone() async {
+        guard let host = shell.topController else { return }
+        let alert = UIAlertController(title: "还不能录音", message: "请在“设置”里允许好多鱼使用麦克风。", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "以后再说", style: .cancel))
+        alert.addAction(UIAlertAction(title: "去设置", style: .default) { _ in
+            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        })
+        host.present(alert, animated: true)
+    }
+
+    /// 回听还没归类的原声，用系统的播放界面，一段接一段。
+    private func listen(_ id: String) {
+        guard let take = store.read(id), store.owns(take), take.isPending, take.ended, !recorder.isRecording, let host = shell.topController else { return }
+        try? AVAudioSession.sharedInstance().setCategory(.playback)
+        let view = AVPlayerViewController()
+        view.player = AVQueuePlayer(items: take.parts.indices.map { AVPlayerItem(url: store.audio(id, $0 + 1)) })
+        player = view
+        host.present(view, animated: true) { view.player?.play() }
+    }
+
+    // MARK: 告诉网页现在怎样
+
+    /// 回到前台、从提醒点进来。
+    func appear() {
+        if recorder.liveID != nil { showRecorder = true }
+        Task {
+            noticesAllowed = await reminders.allowed()
+            report()
+        }
+        uploads.go()
+    }
+
+    func report() {
+        guard bound, onSite else { return }
+        // 录音意外停了，收起来的录音界面也要重新展开一次，让人看见原因。
+        let alarming = !recorder.alarm.isEmpty
+        if alarming, !alarmShown { showRecorder = true }
+        alarmShown = alarming
+        let facts: [String: Any] = ["owner": person, "scope": grant, "account": account, "rows": store.mine().map(row), "open": showRecorder]
+        Task {
+            let shown = try? await web.callAsyncJavaScript("""
+                if (location.origin !== origin || typeof window.__phoneRecorder !== 'function') return false;
+                window.__phoneRecorder(facts);
+                return true;
+                """, arguments: ["origin": SiteClient(origin: Site.origin.absoluteString).origin, "facts": facts], contentWorld: .page) as? Bool
+            if shown == true { showRecorder = false }
+        }
+    }
+
+    private func row(_ take: Take) -> [String: Any] {
+        let active = !take.ended, recording = recorder.isRecording(take.id)
+        var tip = recorder.warning(take.id)
+        if tip.isEmpty { tip = take.tip }
+        if tip.isEmpty { tip = take.error }
+        if tip.isEmpty, active, !noticesAllowed { tip = "通知没开，录音意外停了没法提醒你。" }
+        if tip.isEmpty, !uploads.online { tip = take.isPending ? "原声先存手机，选好类别并联网后才上传。" : "没网也能录，联网后自动上传。" }
+        let label = active ? (recording ? "正在录音" : "已暂停") : !take.error.isEmpty ? take.error : take.deleting ? "等待删除"
+            : take.site ? take.label : take.uploaded < take.saved ? "已存手机，等待上传" : "已上传，等待整理"
+        let status = active ? "recording" : !take.error.isEmpty ? "failed" : take.status.isEmpty ? "organizing" : take.status
+        return ["id": take.id, "mode": take.mode.rawValue, "has_caption_draft": false, "caption_draft": NSNull(), "captions": NSNull(),
+                "deferred": take.deferred, "parts": take.parts.count, "finishing": take.finishing, "active": active, "paused": !recording,
+                "title": take.title, "version": take.version, "problem": !take.error.isEmpty, "blocked": take.blocked, "tip": tip,
+                "started_at": take.startedAt, "business_day": take.businessDay, "level": recorder.level(take.id), "duration_ms": recorder.elapsed(take),
+                "saved": take.saved, "uploaded": take.uploaded, "status_label": label, "created": take.attempted, "deleting": take.deleting,
+                "site": take.site, "status": status]
+    }
+
+    /// 录音界面开着时，音量条和秒表每秒推十次。网页说不要了就停。
+    private func pushLevels() {
+        guard levels == nil || levels?.isCancelled == true else { return }
+        levelRun += 1
+        let run = levelRun
+        levels = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard let self, let id = recorder.liveID, recorder.isRecording, bound, let take = store.read(id), !Task.isCancelled else { break }
+                let wanted = try? await web.callAsyncJavaScript("return window.__phoneLevel?.(id, level, ms) === true",
+                    arguments: ["id": id, "level": recorder.level(id), "ms": recorder.elapsed(take)], contentWorld: .page) as? Bool
+                if wanted != true { break }
+            }
+            if let self, levelRun == run { levels = nil }
+        }
+    }
+}

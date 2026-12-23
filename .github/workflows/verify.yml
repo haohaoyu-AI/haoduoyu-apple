@@ -29,6 +29,13 @@ jobs:
           set -o pipefail
           xcodebuild test -quiet -project Haoduoyu.xcodeproj -scheme CoreTests \
             -destination "platform=macOS,arch=arm64" -derivedDataPath tests 2>&1 | tee tests.log
+      # 后面几路要排很久的队，先在这里看看 iPhone 版编译得过不过。
+      - name: 试编 iPhone 版
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          xcodebuild build -quiet -project Haoduoyu.xcodeproj -scheme Haoduoyu-iOS -configuration Debug \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 2>&1 | tee debug-build.log
       - name: 交回结果
         if: ${{ !cancelled() }}
         env:

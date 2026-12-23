@@ -2,7 +2,11 @@ import SwiftUI
 
 @main
 struct HaoduoyuApp: App {
-    @State private var shell = WebShell(home: Site.home)
+    @State private var shell = {
+        let shell = WebShell()
+        shell.open()
+        return shell
+    }()
 
     var body: some Scene {
         Window("好多鱼", id: "main") {

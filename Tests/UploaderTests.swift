@@ -109,7 +109,8 @@ final class UploaderTests: FolderTestCase {
         XCTAssertEqual(site.log.count, before, "没到时间不去试")
 
         site.trouble = { _ in nil }
-        clock.withLock { $0 = take.next }
+        let due = take.next
+        clock.withLock { $0 = due }
         await uploader.wake()
         XCTAssertEqual(site.log.filter { $0.hasSuffix("segments/1") }.count, 1)
         take = try XCTUnwrap(store.read(id))
