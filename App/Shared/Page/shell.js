@@ -116,25 +116,41 @@
 
   // ---- 连着点几个下载时一个一个来，不然后一个会顶掉前一个 ----
   const clickNow = HTMLElement.prototype.click, downloads = [];
-  let downloading = false, nextDownload = () => {};
+  let downloading = false, dropped = false, nextDownload = () => {};
+  // 归档过的长录音，网页是一段一段取回来再点下载的，中间隔好几秒。还在取就先不收尾，不然一段弹一次。
+  const fetchNow = window.fetch;
+  let fetching = 0;
+  window.fetch = function (input, init) {
+    const answer = fetchNow.call(this, input, init);
+    if (/^bytes=\d+-$/.test(init?.headers?.Range ?? '')) { // 只有取归档原声时这样要
+      fetching++;
+      const over = () => setTimeout(() => { fetching--; }, 4000);
+      answer.then(over, over);
+    }
+    return answer;
+  };
   const runDownloads = async () => {
-    let done = 0;
-    while (downloads.length) {
-      post('downloads', {left: downloads.length, done});
+    while (downloads.length || fetching > 0) {
+      if (!downloads.length) {
+        post('downloads', {left: 0, more: true});
+        await new Promise(next => setTimeout(next, 300));
+        continue;
+      }
+      post('downloads', {left: downloads.length, more: fetching > 0});
       const {url, name} = downloads.shift(), link = document.createElement('a');
       link.href = url;
       link.download = name;
       const started = new Promise(resolve => { nextDownload = resolve; setTimeout(resolve, 1500); });
       clickNow.call(link);
       await started;
-      done++;
     }
-    downloading = false;
-    post('downloads', {left: 0, done});
+    downloading = dropped = false;
+    post('downloads', {left: 0, more: false});
   };
   Object.defineProperty(HTMLAnchorElement.prototype, 'click', {configurable: true, writable: true, value() {
     const ours = this.hasAttribute('download') && (this.href.startsWith(location.origin + '/') || this.href.startsWith('blob:' + location.origin + '/'));
     if (!ours) { clickNow.call(this); return; }
+    if (dropped) return;
     downloads.push({url: this.href, name: this.download});
     if (!downloading) { downloading = true; setTimeout(runDownloads); }
   }});
@@ -198,6 +214,8 @@
   if (phone) textSize(setup.textPercent ?? 100);
   Object.defineProperty(window, '__haoduoyuShell', {value: Object.freeze({report, keyboard, textSize, setCards, shells, blocker, flush,
     resume: () => resume(), downloadStarted: () => nextDownload(),
+    // 人点了“取消”：这一批后面的都不要了，网页还在取的那几段也不要。
+    dropDownloads: () => { downloads.length = 0; dropped = downloading; },
     // 先收录音界面，再走网站自己的返回。false 表示已经在首页。
     back: () => (window.__phoneRecorderBack?.() || window.__haoduoyuBack?.()) === true})});
   post('start');

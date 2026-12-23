@@ -114,13 +114,16 @@ final class WebShell: NSObject {
 
     /// 换到某一页。能点网页自己的按钮就点，不整页重来：没存的字、看到哪里了，都还在。
     func show(_ page: String) {
-        guard phase == .ready else {
-            first = Site.page(page)
-            if web.url != nil { load() }
+        // 先记着要去哪：网页进程可能已经不在了，重开时就直接去那一页。
+        first = Site.page(page)
+        guard phase == .ready, !gone else {
+            if gone { reopen() } else if web.url != nil { load() }
             return
         }
         let button = page == "focus" ? "[data-action=\"focus-open\"]" : ".mobile-nav [data-nav=\"\(page)\"]"
-        web.evaluateJavaScript("(() => { const button = document.querySelector('\(button)'); if (button) button.click(); else location.assign('/?page=\(page)'); })()")
+        web.evaluateJavaScript("(() => { const button = document.querySelector('\(button)'); if (button) button.click(); else location.assign('/?page=\(page)'); })()") { [weak self] _, error in
+            if error == nil { self?.first = Site.home }
+        }
     }
 
     func openOutside(_ url: URL) {
@@ -231,6 +234,8 @@ final class WebShell: NSObject {
         switch action {
         case "start":
             scripted = true
+            // 换了一页，上一页排着的下载不会再来了。
+            downloadsQueued(left: 0, more: false)
             view = "waiting"
             if phase == .ready { waitForView() }
         case "state":
@@ -245,7 +250,7 @@ final class WebShell: NSObject {
             if view == "waiting" { fail(online ? .site : .offline, fields["part"] as? String == "script" ? "app.js" : "样式") }
         case "mic-denied": microphoneDenied()
         case "card": cardTapped(fields["card"] as? String ?? "", fields["row"] as? String ?? "")
-        case "downloads": downloadsQueued(left: fields["left"] as? Int ?? 0, done: fields["done"] as? Int ?? 0)
+        case "downloads": downloadsQueued(left: fields["left"] as? Int ?? 0, more: fields["more"] as? Bool ?? false)
         case "haptic":
             #if os(iOS)
             if fields["kind"] as? String == "alarm" { UINotificationFeedbackGenerator().notificationOccurred(.success) }
@@ -291,9 +296,10 @@ final class WebShell: NSObject {
 
     private func reopen() {
         gone = false
-        guard let url = web.url, Site.isWorkbench(url) else { return open() }
+        // 网页进程在后台没了以后，web.url 是空的，停在哪一页要看历史记录。
+        guard first == Site.home, let url = web.url ?? web.backForwardList.currentItem?.url, Site.isWorkbench(url) else { return open() }
         // 不能绕过 Service Worker 去重载，断网时会什么都没有。
-        web.reload()
+        guard web.reload() != nil else { return open() }
         waitForView()
     }
 

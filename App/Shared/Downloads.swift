@@ -9,13 +9,18 @@ import AppKit
 struct DownloadBatch {
     /// 网页那边还排着几个。
     var queued = 0
+    /// 后面还有，只是还不知道有几个。
+    var more = false
     var running: [WKDownload] = []
     var files: [URL] = []
     var lost = 0
+    /// 网站不给的原因。一批只说一次。
+    var refused = ""
 
     var text: String {
-        let total = files.count + lost + running.count + queued
-        return total > 1 ? "正在取第 \(min(total, files.count + lost + 1)) 个，共 \(total) 个…" : "正在取文件…"
+        let past = files.count + lost, total = past + running.count + queued
+        if more { return past > 0 ? "已取好 \(past) 个，还在取…" : "正在取文件…" }
+        return total > 1 ? "正在取第 \(min(total, past + 1)) 个，共 \(total) 个…" : "正在取文件…"
     }
 }
 
@@ -24,9 +29,10 @@ extension WebShell: WKDownloadDelegate {
     static let downloadFolder = URL.temporaryDirectory.appending(path: "downloads", directoryHint: .isDirectory)
 
     /// 网页要连着下几个，由 shell.js 一个一个点。
-    func downloadsQueued(left: Int, done: Int) {
+    func downloadsQueued(left: Int, more: Bool) {
         if left > 0, batch == nil { batch = DownloadBatch() }
         batch?.queued = left
+        batch?.more = more
         settleSoon()
     }
 
@@ -39,15 +45,18 @@ extension WebShell: WKDownloadDelegate {
     }
 
     func cancelDownloads() {
-        for download in batch?.running ?? [] { download.cancel(nil) }
-        batch = nil
+        guard let batch else { return }
+        for download in batch.running { download.cancel(nil) }
+        self.batch = nil
+        send("dropDownloads()")
     }
 
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-            // 网站没给文件，给的是一段报错。不能把它当文件存下来。
+            // 网站没给文件，给的是一段报错。不能把它当文件存下来。一条长录音有十几段，等一批都有了结果再一起说。
+            batch?.lost += 1
+            batch?.refused = http.statusCode == 401 ? "登录过期了，重新登录后再下载。" : "网站没给出这个文件，请稍后再试。"
             finished(download, nil)
-            Task { await tell(http.statusCode == 401 ? "登录过期了，重新登录后再下载。" : "网站没给出这个文件，请稍后再试。") }
             return nil
         }
         #if os(iOS)
@@ -91,9 +100,11 @@ extension WebShell: WKDownloadDelegate {
         settling?.cancel()
         settling = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(800))
-            guard let self, !Task.isCancelled, let ready = batch, ready.running.isEmpty, ready.queued == 0 else { return }
+            guard let self, !Task.isCancelled, let ready = batch, ready.running.isEmpty, ready.queued == 0, !ready.more else { return }
             batch = nil
-            if ready.lost > 0 { await tell(ready.files.isEmpty ? "没下载完，请检查网络后再试。" : "有 \(ready.lost) 个文件没有下载完，其余的可以先保存。") }
+            if ready.lost > 0 {
+                await tell(!ready.files.isEmpty ? "有 \(ready.lost) 个文件没有下载完，其余的可以先保存。" : ready.refused.isEmpty ? "没下载完，请检查网络后再试。" : ready.refused)
+            }
             #if os(iOS)
             guard !ready.files.isEmpty, let host = topController else { return }
             let share = UIActivityViewController(activityItems: ready.files, applicationActivities: nil)

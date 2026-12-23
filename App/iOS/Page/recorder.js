@@ -56,7 +56,7 @@
       bar.id = 'phone-pause';
       bar.className = 'card';
       bar.style.cssText = 'position:fixed;z-index:9999;inset:0;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;padding:' + TOP +
-        ' 20px calc(22px + env(safe-area-inset-bottom));border-radius:0;background:var(--bg,#fffcf6);color:var(--text,#282725);text-align:center';
+        ' 20px calc(22px + env(safe-area-inset-bottom));border:0;border-radius:0;background:var(--bg,#fffcf6);color:var(--text,#282725);text-align:center';
       // 元素的先后和 id 不能改：网站 mobile.css 按 #phone-pause > header、strong、span、div:last-child 排版。
       bar.innerHTML = '<header><button class="btn" data-phone="collapse">收起</button><b>新录音</b>' +
         '<button class="btn" data-phone="captions" aria-controls="phone-words" aria-expanded="true"></button></header>' +
@@ -79,8 +79,11 @@
         '[data-phone=pause]': 'border-radius:50%;width:68px;height:68px;padding:0;background:#c64e2a;color:white',
       });
       // iOS：手指在录音页上拖动时，底下的网页不跟着滚。只有字幕那一块可以滚。
+      // 从左边缘开始的不拦：那是侧滑返回，拦下了 App 就收不到。
+      let fromEdge = false;
+      bar.addEventListener('touchstart', event => { fromEdge = event.touches[0].clientX < 30; }, {passive:true});
       bar.addEventListener('touchmove', event => {
-        if (!event.target.closest('.live-cap-window,#phone-words')) event.preventDefault();
+        if (!fromEdge && !event.target.closest('.live-cap-window,#phone-words')) event.preventDefault();
       }, {passive:false});
       document.body.append(bar);
     }
