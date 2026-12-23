@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # 只有“加密截图”那一步拿得到令牌，用来存加密后的截图
 
 concurrency:
   group: verify-${{ github.ref }}
@@ -18,10 +18,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: iOS, mode: ios, scheme: Haoduoyu-iOS, test: 'generic/platform=iOS Simulator', products: Debug-iphonesimulator, release: 'generic/platform=iOS'}
-          - {name: Mac, mode: macos, scheme: Haoduoyu-macOS, test: 'platform=macOS,arch=arm64', products: Debug, release: 'generic/platform=macOS'}
-    runs-on: xcode-27
-    timeout-minutes: 40
+          - {id: ios27, name: iOS 27, mode: ios, runner: xcode-27}
+          - {id: ios26, name: iOS 26, mode: ios, runner: macos-26}
+          - {id: mac, name: Mac, mode: macos, runner: xcode-27}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      SCHEME: ${{ matrix.mode == 'ios' && 'Haoduoyu-iOS' || 'Haoduoyu-macOS' }}
+      DEBUG_FOR: ${{ matrix.mode == 'ios' && 'generic/platform=iOS Simulator' || 'platform=macOS,arch=arm64' }}
+      DEBUG_APP: ${{ matrix.mode == 'ios' && 'build/Build/Products/Debug-iphonesimulator/Haoduoyu.app' || 'build/Build/Products/Debug/Haoduoyu.app' }}
+      RELEASE_FOR: ${{ matrix.mode == 'ios' && 'generic/platform=iOS' || 'generic/platform=macOS' }}
+      RELEASE_SIGNING: ${{ matrix.mode == 'ios' && 'CODE_SIGNING_ALLOWED=NO' || 'CODE_SIGN_IDENTITY=-' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -36,9 +43,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
-      - name: 先开模拟器，边开边编译
-        if: matrix.mode == 'ios'
-        run: node .github/scripts/check.mjs boot
       - name: 准备假数据网站
         working-directory: web
         run: |
@@ -50,30 +54,51 @@ jobs:
           xcodegen generate
           xcodebuild -version
       - name: 编译测试版
-        run: >
-          xcodebuild build -quiet -project Haoduoyu.xcodeproj -scheme ${{ matrix.scheme }} -configuration Debug
-          -destination '${{ matrix.test }}' -derivedDataPath build ARCHS=arm64
-      - name: 登录、重开、断网重开
-        run: node .github/scripts/check.mjs ${{ matrix.mode }} build/Build/Products/${{ matrix.products }}/Haoduoyu.app
+        id: debug
+        run: |
+          xcodebuild build -quiet -project Haoduoyu.xcodeproj -scheme "$SCHEME" -configuration Debug \
+            -destination "$DEBUG_FOR" -derivedDataPath build ARCHS=arm64
       - name: 编译正式版，确认不带测试入口
-        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
-          xcodebuild build -quiet -project Haoduoyu.xcodeproj -scheme ${{ matrix.scheme }} -configuration Release \
-            -destination '${{ matrix.release }}' -derivedDataPath release ARCHS=arm64 ${{ matrix.mode == 'ios' && 'CODE_SIGNING_ALLOWED=NO' || '' }}
+          xcodebuild build -quiet -project Haoduoyu.xcodeproj -scheme "$SCHEME" -configuration Release \
+            -destination "$RELEASE_FOR" -derivedDataPath release ARCHS=arm64 "$RELEASE_SIGNING"
           app=$(find release/Build/Products -maxdepth 2 -name Haoduoyu.app)
           binary=$(find "$app" -type f -name Haoduoyu | head -1)
           plist=$(find "$app" -maxdepth 2 -name Info.plist | head -1)
-          strings -a "$binary" > strings.txt
-          strings -a "$(find build/Build/Products -type f -name Haoduoyu | head -1)" > debug-strings.txt
-          grep -q HDY_ debug-strings.txt
-          grep -q 'https://haoduoyu.xyz/' strings.txt
-          if grep -E 'HDY_|127\.0\.0\.1' strings.txt; then echo '正式版里混进了测试入口'; exit 1; fi
+          strings -a "$binary" > release-strings.txt
+          strings -a "$(find "$DEBUG_APP" -type f -name Haoduoyu | head -1)" > debug-strings.txt
+          # 同样的查法在测试版里必须查得到，不然这项检查就是摆设。
+          grep -q HDY_TEST_SITE_ORIGIN debug-strings.txt
+          grep -q 'https://haoduoyu.xyz/' release-strings.txt
+          if grep -E 'HDY_|127\.0\.0\.1' release-strings.txt; then echo '正式版里混进了测试入口'; exit 1; fi
           test "$(plutil -extract WKAppBoundDomains json -o - "$plist")" = '["haoduoyu.xyz"]'
           if plutil -extract NSAppTransportSecurity json -o - "$plist"; then echo '正式版不该放开 http'; exit 1; fi
+      # 模拟器一开机就会长时间占满机器，还会拖住编译（actions/runner-images#15553），所以全部编译完才开。
+      - name: 准备测试域名
+        if: ${{ !cancelled() && matrix.mode == 'ios' && steps.debug.outcome == 'success' }}
+        run: bash .github/scripts/test-domain.sh
+      - name: 登录、重开、断网重开
+        if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
+        timeout-minutes: 60
+        run: node .github/scripts/check.mjs ${{ matrix.mode }} "$DEBUG_APP"
+      # 不关的话，后面几步可能被它拖到整个任务超时，结果就丢了。
+      - name: 关掉模拟器
+        if: ${{ !cancelled() && matrix.mode == 'ios' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: xcrun simctl shutdown all
+      - name: 加密截图
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/seal-screenshots.sh ${{ matrix.id }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
-          name: ${{ matrix.name }}-验证结果
-          path: artifacts
+          name: ${{ matrix.name }} 验证结果
+          path: |
+            artifacts
+            !artifacts/**/*.png
           if-no-files-found: ignore
+          retention-days: 7

@@ -1,15 +1,16 @@
 // 只在云端测试里用：跑好多鱼网站自己的服务端代码，数据库是临时的假数据，只监听本机。
 // 账号和密码是网站仓库 tests/harness.mjs 里写明的测试假值。这里没有任何请求会发到正式网站。
-import {createServer} from 'node:http';
 import {randomUUID} from 'node:crypto';
+import http from 'node:http';
+import https from 'node:https';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 const SKIP_REQUEST = new Set(['host', 'connection', 'content-length', 'transfer-encoding', 'keep-alive']);
 const SKIP_RESPONSE = new Set(['content-encoding', 'content-length', 'transfer-encoding', 'set-cookie']);
 
-export async function startFixture(webDir, port = 8797) {
-  const origin = 'http://127.0.0.1:' + port;
+/** origin 写到端口为止。给了 certificate（key 和 cert）就用 https。 */
+export async function startFixture(webDir, origin, certificate) {
   const load = path => import(pathToFileURL(resolve(webDir, path)).href);
   const {fixture, USERNAME, PASSWORD} = await load('tests/harness.mjs');
   const {beijingDay} = await load('src/lib/time.mjs');
@@ -33,14 +34,18 @@ export async function startFixture(webDir, port = 8797) {
 
   const calls = [];
   async function handle(incoming, outgoing) {
+    // 一到就记，办完再补结果：上一次打开时没办完的慢请求，不会算到下一步头上。
+    const call = {method: incoming.method, path: incoming.url.split('?')[0], status: 0};
+    calls.push(call);
     try {
       const chunks = [];
       for await (const chunk of incoming) chunks.push(chunk);
       const headers = new Headers();
       for (const [name, value] of Object.entries(incoming.headers)) if (!SKIP_REQUEST.has(name)) headers.set(name, String(value));
-      const url = new URL(incoming.url, origin), body = Buffer.concat(chunks);
-      const response = await worker.fetch(new Request(url, {method: incoming.method, headers, ...(body.length ? {body} : {})}), env);
-      calls.push({method: incoming.method, path: url.pathname, status: response.status});
+      const body = Buffer.concat(chunks);
+      const response = await worker.fetch(new Request(new URL(incoming.url, origin),
+        {method: incoming.method, headers, ...(body.length ? {body} : {})}), env);
+      call.status = response.status;
       const out = {};
       for (const [name, value] of response.headers) if (!SKIP_RESPONSE.has(name)) out[name] = value;
       const cookies = response.headers.getSetCookie();
@@ -56,11 +61,11 @@ export async function startFixture(webDir, port = 8797) {
 
   let server = null;
   return {
-    origin: origin + '/', username: USERNAME, password: PASSWORD, todos, calls,
+    username: USERNAME, password: PASSWORD, todos, calls,
     async online() {
       if (server) return;
-      server = createServer(handle);
-      await new Promise((done, fail) => server.once('error', fail).listen(port, '127.0.0.1', done));
+      server = certificate ? https.createServer(certificate, handle) : http.createServer(handle);
+      await new Promise((done, fail) => server.once('error', fail).listen(Number(new URL(origin).port), '127.0.0.1', done));
     },
     // 断网：端口真的关掉，已有连接也断开。
     async offline() {

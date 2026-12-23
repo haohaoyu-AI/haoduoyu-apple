@@ -2,6 +2,9 @@
 build/
 DerivedData/
 artifacts/
+certs/
+release/
+*-strings.txt
 node_modules/
 web/
 .DS_Store

@@ -49,7 +49,7 @@ enum Probe {
         var submitted = false
         var todosAfter: Int?
         while !Task.isCancelled {
-            var state: [String: Any] = ["phase": "\(shell.phase)"]
+            var state: [String: Any] = ["phase": "\(shell.phase)", "problem": shell.problem]
             do {
                 let page = try await shell.web.callAsyncJavaScript(read, contentWorld: .page)
                 if let page = page as? [String: Any] { state.merge(page) { $1 } }

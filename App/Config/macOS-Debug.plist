@@ -14,7 +14,7 @@
   <key>LSMinimumSystemVersion</key><string>$(MACOSX_DEPLOYMENT_TARGET)</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>WKAppBoundDomains</key>
-  <array><string>haoduoyu.xyz</string><string>127.0.0.1</string><string>localhost</string></array>
+  <array><string>haoduoyu.xyz</string><string>127.0.0.1</string></array>
   <key>NSAppTransportSecurity</key>
   <dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict>

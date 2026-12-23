@@ -1,30 +1,45 @@
 // 在云端 Mac 上打开测试版外壳，走一遍：没网、登录、关掉重开、断网重开、恢复联网。
-// 用法：node check.mjs boot（先把模拟器开起来）| ios <App 路径> | macos <App 路径>
+// 用法：node check.mjs ios <App 路径>，或 node check.mjs macos <App 路径>
 import {execFile, spawn} from 'node:child_process';
 import {appendFile, mkdir, readFile, writeFile} from 'node:fs/promises';
+import {connect} from 'node:net';
+import {loadavg} from 'node:os';
 import {join, resolve} from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {promisify} from 'node:util';
 import {startFixture} from './fixture.mjs';
 
-const BUNDLE = 'xyz.haoduoyu.apple';
+const BUNDLE = 'xyz.haoduoyu.apple', PORT = 8797;
 const [mode, app] = process.argv.slice(2);
+const phone = mode === 'ios';
+// iPhone 用登记过的测试域名，原因见 test-domain.sh。Mac 没有域名登记这条限制，用本机地址就行。
+const origin = phone ? `https://haoduoyu.test:${PORT}` : `http://127.0.0.1:${PORT}`;
+const certificate = phone ? {key: await readFile('certs/site.key'), cert: await readFile('certs/site.pem')} : null;
+// 云端开着模拟器时机器很忙，手机给足 5 分钟；做到了就马上往下走。
+const patience = phone ? 300_000 : 90_000;
+
 const run = promisify(execFile);
-const simctl = async (...args) => (await run('xcrun', ['simctl', ...args], {maxBuffer: 64 * 1024 * 1024})).stdout.trim();
+// 模拟器刚开机的几分钟里，simctl 的每条命令都可能排队很久。上限只用来拦真的卡死，卡死时它连 SIGTERM 也不理。
+const limit = minutes => ({maxBuffer: 64 * 1024 * 1024, timeout: minutes * 60_000, killSignal: 'SIGKILL'});
+const simctl = async (...args) => (await run('xcrun', ['simctl', ...args], limit(15))).stdout.trim();
+const oneLine = error => String(error?.message ?? error).trim().replace(/[\s|]+/g, ' ').slice(0, 400);
 
 async function pickPhone() {
-  const sdk = (await run('xcrun', ['--sdk', 'iphonesimulator', '--show-sdk-version'])).stdout.trim().split('.').map(Number);
   const {devices} = JSON.parse(await simctl('list', 'devices', 'available', '-j'));
-  const runtimes = Object.keys(devices)
-    .map(name => ({name, version: name.match(/iOS-(\d+)-(\d+)/)?.slice(1).map(Number)}))
-    .filter(({version}) => version && (version[0] < sdk[0] || version[0] === sdk[0] && version[1] <= (sdk[1] ?? 0)))
-    .sort((a, b) => b.version[0] - a.version[0] || b.version[1] - a.version[1]);
-  for (const {name, version} of runtimes) {
-    const phones = devices[name].filter(device => device.name.startsWith('iPhone'));
-    const phone = phones.find(device => /^iPhone \d+$/.test(device.name)) ?? phones[0];
-    if (phone) return {udid: phone.udid, label: `${phone.name}，iOS ${version.join('.')} 模拟器`};
-  }
-  throw new Error('这台机器上没有可用的 iPhone 模拟器');
+  const phones = Object.entries(devices).flatMap(([runtime, list]) => {
+    const version = runtime.match(/iOS-(\d+)-(\d+)/)?.slice(1).map(Number);
+    return version ? list.filter(device => device.name.startsWith('iPhone')).map(device => ({...device, version})) : [];
+  }).sort((a, b) => b.version[0] - a.version[0] || b.version[1] - a.version[1]);
+  // 先挑最新系统里的普通 iPhone。iOS 27.1 的模拟器只有折叠屏 iPhone Duo，两块屏，截图会报错。
+  const best = phones.find(device => /^iPhone \d+$/.test(device.name)) ?? phones[0];
+  if (!best) throw new Error('这台机器上没有可用的 iPhone 模拟器');
+  return {udid: best.udid, label: `${best.name}，iOS ${best.version.join('.')} 模拟器`};
+}
+
+/** 模拟器刚开机时会把机器占满，等它缓下来再量，最多等 8 分钟。 */
+async function calm() {
+  for (const end = Date.now() + 480_000; loadavg()[0] > 12 && Date.now() < end;) await sleep(10_000);
+  console.log('机器负载 ' + loadavg()[0].toFixed(1));
 }
 
 function phoneDriver({udid, label}, shots) {
@@ -32,15 +47,26 @@ function phoneDriver({udid, label}, shots) {
   return {
     label,
     async prepare() {
+      console.log('正在启动：' + label);
       await simctl('bootstatus', udid, '-b');
+      await calm();
+      await simctl('keychain', udid, 'add-root-cert', resolve('certs/ca.pem'));
       await simctl('install', udid, app);
       data = await simctl('get_app_container', udid, BUNDLE, 'data');
     },
-    launch: env => run('xcrun', ['simctl', 'launch', udid, BUNDLE], {env: {...process.env,
+    // 上一次没关成时，不带 --terminate-running-process 只会把旧的那个 App 调到前面，不会重开。
+    launch: env => run('xcrun', ['simctl', 'launch', '--terminate-running-process', udid, BUNDLE], {...limit(15), env: {...process.env,
       ...Object.fromEntries(Object.entries(env).map(([key, value]) => ['SIMCTL_CHILD_' + key, value]))}}),
     read: async name => JSON.parse(await readFile(join(data, 'Documents/probe', name + '.json'), 'utf8')),
-    picture: name => simctl('io', udid, 'screenshot', join(shots, name + '.png')),
-    quit: () => simctl('terminate', udid, BUNDLE).catch(error => console.log('App 已经不在运行：' + error.message)),
+    picture: name => run('xcrun', ['simctl', 'io', udid, 'screenshot', join(shots, name + '.png')], limit(3)),
+    async quit(leaveFirst) {
+      // 真人关 App 之前总要先离开它，网页引擎也是在 App 退到后台时把登录凭证写进磁盘的。
+      // 用“设置”顶到前面，不去启动桌面本身，有的系统版本那样会崩。
+      if (leaveFirst) await simctl('launch', udid, 'com.apple.Preferences')
+        .then(() => sleep(5000), error => console.log('没能先离开 App：' + oneLine(error)));
+      await simctl('terminate', udid, BUNDLE).catch(error => console.log('没能关掉 App：' + oneLine(error)));
+      if (leaveFirst) await simctl('terminate', udid, 'com.apple.Preferences').catch(() => {});
+    },
   };
 }
 
@@ -52,81 +78,119 @@ function macDriver(shots) {
     async launch(env) {
       child = spawn(join(app, 'Contents/MacOS/Haoduoyu'), [], {stdio: 'inherit', env: {...process.env, ...env, HDY_PROBE_DIR: shots}});
       child.once('exit', (code, signal) => console.log(`Mac 版退出：${signal ?? code}`));
+      await new Promise((done, fail) => child.once('spawn', done).once('error', fail));
     },
     read: async name => JSON.parse(await readFile(join(shots, name + '.json'), 'utf8')),
-    picture: name => run('screencapture', ['-x', join(shots, name + '-screen.png')]),
+    picture: name => run('screencapture', ['-x', join(shots, name + '-screen.png')], limit(1)),
     async quit() {
       if (child.exitCode !== null || child.signalCode !== null) return;
       const gone = new Promise(done => child.once('exit', done));
       child.kill('SIGTERM');
+      const late = setTimeout(() => child.kill('SIGKILL'), 10_000);
       await gone;
+      clearTimeout(late);
     },
   };
 }
 
-if (mode === 'boot') {
-  const phone = await pickPhone();
-  await simctl('boot', phone.udid);
-  await appendFile(process.env.GITHUB_ENV, `HDY_PHONE=${JSON.stringify(phone)}\n`);
-  console.log('正在启动：' + phone.label);
-  process.exit(0);
-}
+const listening = () => new Promise(done => {
+  const socket = connect(PORT, '127.0.0.1');
+  socket.once('connect', () => { socket.destroy(); done(true); });
+  socket.once('error', () => done(false));
+});
 
-const shots = resolve('artifacts', mode);
+const shots = resolve('artifacts');
 await mkdir(shots, {recursive: true});
-const device = mode === 'ios' ? phoneDriver(JSON.parse(process.env.HDY_PHONE), shots) : macDriver(shots);
-const site = await startFixture(resolve('web'));
-const seesTodos = state => state.workspace && !state.login && site.todos.every(text => state.todos?.includes(text));
-const asked = (calls, path) => calls.some(call => call.path === path && call.status === 200);
+const site = await startFixture(resolve('web'), origin, certificate);
+// 原生的“暂时连不上”盖着时，网页里可能还留着待办，那不算看得见。
+const shown = state => state.phase !== 'failed' && state.workspace && !state.login;
+const seesTodos = state => shown(state) && site.todos.every(text => state.todos?.includes(text));
+const answered = (calls, path) => calls.some(call => call.path === path && call.status === 200);
 const stages = [
-  {name: '0-no-network', title: '第一次打开就没网：显示“暂时连不上”', online: false, expect: state => state.phase === 'failed'},
-  {name: '1-login', title: '联网，在网页里登录', online: true, signIn: true, settle: 12000,
-    expect: state => state.submitted && state.workspace && !state.login && state.serviceWorkerActive && state.caches > 0,
-    also: calls => asked(calls, '/api/v1/auth/login') || '网站没收到登录'},
-  {name: '2-reopen', title: '关掉重开：不用再登录，看到待办', online: true, settle: 8000,
+  {name: '0-no-network', title: '第一次打开就没网：显示“暂时连不上”', online: false, settle: 3000,
+    expect: state => state.phase === 'failed'},
+  {name: '1-login', title: '联网，在网页里登录', online: true, signIn: true, settle: 20_000,
+    expect: state => shown(state) && state.submitted && state.serviceWorkerActive && state.caches > 0,
+    also: calls => answered(calls, '/api/v1/auth/login') || '网站没收到登录'},
+  {name: '2-reopen', after: '1-login', title: '关掉重开：不用再登录，看到待办', online: true, settle: 8000,
     expect: state => seesTodos(state) && !state.submitted && state.controlled,
-    also: calls => asked(calls, '/api/v1/auth/me') || '网站没认出登录'},
-  {name: '3-offline', title: '断网重开：还能看到待办', online: false, settle: 3000,
+    // 网站每次联网打开待办页都会发一次 todo-carry，正好证明经过离线层的写入也被网站接受。
+    also: calls => !answered(calls, '/api/v1/auth/me') ? '网站没认出登录'
+      : answered(calls, '/api/v1/todo-carry') || '经过离线层的写入没被网站接受'},
+  {name: '3-offline', after: '2-reopen', title: '断网重开：还能看到待办', online: false, settle: 5000,
     expect: state => seesTodos(state) && !state.submitted && state.controlled,
     also: calls => calls.length === 0 || '断网时仍有请求到了网站'},
-  {name: '4-online-again', title: '恢复联网重开：登录还在', online: true, settle: 3000,
+  {name: '4-online-again', after: '2-reopen', title: '恢复联网重开：登录还在', online: true, settle: 3000,
     expect: state => seesTodos(state) && !state.submitted,
-    also: calls => asked(calls, '/api/v1/auth/me') || '网站没认出登录'},
+    also: calls => answered(calls, '/api/v1/auth/me') || '网站没认出登录'},
+  ...(phone ? [{name: '5-unlisted', title: '对照：换成没登记的域名就打不开', online: true, settle: 3000,
+    origin: `https://unlisted.test:${PORT}`,
+    // WKErrorDomain 13 是 WKErrorNavigationAppBoundDomain：因为域名没登记被拦下，不是证书或网络问题。
+    expect: state => state.phase === 'failed' && state.problem === 'WKErrorDomain 13',
+    also: calls => calls.length === 0 || '没登记的域名也连上了网站'}] : []),
 ];
 
+let device = null, trouble = '';
 const results = [];
+const save = () => writeFile(join(shots, 'result.json'),
+  JSON.stringify({device: device?.label, trouble, results, calls: site.calls}, null, 2));
+
+async function walk(stage) {
+  await (stage.online ? site.online() : site.offline());
+  if (await listening() !== stage.online) throw new Error('假数据网站的开关没生效');
+  const before = site.calls.length;
+  let state = null, broken = '';
+  const look = async () => { try { state = await device.read(stage.name); } catch { /* 还没写出来 */ } };
+  const asExpected = () => Boolean(state && stage.expect(state));
+  const served = () => stage.also?.(site.calls.slice(before)) ?? true;
+  try {
+    await device.launch({HDY_TEST_SITE_ORIGIN: (stage.origin ?? origin) + '/', HDY_PROBE: stage.name,
+      ...(stage.signIn ? {HDY_TEST_USER: site.username, HDY_TEST_PASSWORD: site.password} : {})});
+  } catch (error) { broken = 'App 没能打开：' + oneLine(error); }
+  for (const end = Date.now() + patience; !broken && Date.now() < end; await sleep(500)) {
+    await look();
+    if (asExpected() && served() === true) break;
+  }
+  if (!broken && asExpected()) {
+    // 等登录凭证和离线数据写进磁盘，再看一眼：中途退出、跳回登录框、换成“连不上”的，都不算通过。
+    await sleep(stage.settle);
+    await look();
+    const seen = state.elapsed;
+    for (const end = Date.now() + patience; state.elapsed === seen && Date.now() < end; await sleep(500)) await look();
+    if (state.elapsed === seen) broken = 'App 中途停了';
+  }
+  await device.picture(stage.name).catch(error => console.log('截图没成功：' + oneLine(error)));
+  const requests = site.calls.slice(before);
+  const verdict = broken || (asExpected() ? served() : state?.login ? '停在登录框' : '页面没有到预期的样子');
+  await device.quit(stage.signIn);
+  await sleep(1500);
+  return {name: stage.name, title: stage.title, passed: verdict === true, reason: verdict === true ? '' : verdict, state, requests};
+}
+
 try {
+  device = phone ? phoneDriver(await pickPhone(), shots) : macDriver(shots);
   await device.prepare();
   for (const stage of stages) {
-    await (stage.online ? site.online() : site.offline());
-    const reachable = await fetch(site.origin).then(() => true, () => false);
-    if (reachable !== stage.online) throw new Error('假数据网站的开关没生效');
-    const before = site.calls.length;
-    await device.launch({HDY_TEST_ORIGIN: site.origin, HDY_PROBE: stage.name,
-      ...(stage.signIn ? {HDY_TEST_USER: site.username, HDY_TEST_PASSWORD: site.password} : {})});
-    let state = null, passed = false;
-    for (const deadline = Date.now() + 90000; !passed && Date.now() < deadline; await sleep(500)) {
-      try { state = await device.read(stage.name); } catch { continue; }
-      passed = Boolean(stage.expect(state));
-    }
-    // 等登录凭证和离线数据写进磁盘，再截图、关掉 App。
-    if (passed) await sleep(stage.settle ?? 0);
-    await device.picture(stage.name).catch(error => console.log('截图没成功：' + error.message));
-    const calls = site.calls.slice(before);
-    const verdict = passed ? stage.also?.(calls) ?? true : '页面没有到预期的样子';
-    results.push({name: stage.name, title: stage.title, passed: verdict === true, reason: verdict === true ? '' : verdict, state,
-      requests: calls.length});
+    const ready = !stage.after || results.find(row => row.name === stage.after)?.passed;
+    results.push(ready ? await walk(stage) : {name: stage.name, title: stage.title, passed: false, reason: '前一步没通过，没有走'});
     console.log(JSON.stringify(results.at(-1), null, 2));
-    await device.quit();
-    await sleep(1500);
+    await save(); // 每一步做完就存，后面卡住也留得下。
   }
+} catch (error) {
+  trouble = oneLine(error);
+  console.error(error);
 } finally {
-  await writeFile(join(shots, 'result.json'), JSON.stringify({device: device.label, results, calls: site.calls}, null, 2));
+  await save();
   const rows = results.map(row => `| ${row.title} | ${row.passed ? '通过' : '没通过：' + row.reason} | ${
     row.state?.todosAfter > 0 ? (row.state.todosAfter / 1000).toFixed(1) + ' 秒' : '—'} |`);
-  await appendFile(process.env.GITHUB_STEP_SUMMARY ?? join(shots, 'summary.md'),
-    [`### ${mode === 'ios' ? 'iOS' : 'Mac'} 外壳（${device.label}）`, '', '| 步骤 | 结果 | 打开到看见待办 |', '|---|---|---|', ...rows, '',
-      '用时是云端虚拟机上的，只能互相比较，不代表真机。', ''].join('\n'));
-  await site.close();
+  const note = phone
+    ? '测试用的是登记过的测试域名 haoduoyu.test，和正式域名走同一条登记规则。正式版登记的是 haoduoyu.xyz，由编译检查核对。'
+    : '网页画面看 *-page.png，“连不上”提示看 *-screen.png：从外面截图时，网页那块可能是白的（actions/runner-images#15565）。';
+  await appendFile(process.env.GITHUB_STEP_SUMMARY ?? join(shots, 'summary.md'), [
+    `### ${phone ? 'iOS' : 'Mac'} 外壳（${device?.label ?? '没能启动'}）`, '',
+    ...(trouble ? [`**中途出错：** ${trouble}`, ''] : []),
+    '| 步骤 | 结果 | 打开到看见待办 |', '|---|---|---|', ...rows, '',
+    note, '', '用时是云端虚拟机上的，只能互相比较，不代表真机。', '', ''].join('\n'));
+  await Promise.race([site.close(), sleep(10_000)]);
 }
-process.exit(results.length === stages.length && results.every(row => row.passed) ? 0 : 1);
+process.exit(!trouble && results.length === stages.length && results.every(row => row.passed) ? 0 : 1);
