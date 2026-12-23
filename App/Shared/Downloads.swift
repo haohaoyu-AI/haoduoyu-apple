@@ -35,7 +35,7 @@ extension WebShell: WKDownloadDelegate {
         if batch == nil { batch = DownloadBatch() }
         batch?.running.append(download)
         if let queued = batch?.queued, queued > 0 { batch?.queued = queued - 1 }
-        Task { await call("downloadStarted()") }
+        send("downloadStarted()")
     }
 
     func cancelDownloads() {

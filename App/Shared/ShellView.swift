@@ -26,9 +26,9 @@ struct ShellView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIContentSizeCategory.didChangeNotification)) { _ in shell.textSizeChanged() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
             let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
-            if let frame, frame.height > 120 { Task { await shell.call("keyboard(true)") } }
+            if let frame, frame.height > 120 { shell.send("keyboard(true)") }
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in Task { await shell.call("keyboard(false)") } }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in shell.send("keyboard(false)") }
         #endif
         #if DEBUG
         .task { await Probe.run(shell) }

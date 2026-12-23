@@ -24,8 +24,7 @@ jobs:
           persist-credentials: false
       - name: 生成 Xcode 工程
         run: |
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet xcodegen
-          xcodegen generate
+          bash .github/scripts/xcodegen.sh
       - name: 单元测试
         run: |
           set -o pipefail
@@ -93,8 +92,7 @@ jobs:
           node scripts/build.mjs
       - name: 生成 Xcode 工程
         run: |
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet xcodegen
-          xcodegen generate
+          bash .github/scripts/xcodegen.sh
           xcodebuild -version
       - name: 编译测试版
         id: debug

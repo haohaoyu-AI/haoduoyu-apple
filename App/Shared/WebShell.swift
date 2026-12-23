@@ -213,7 +213,7 @@ final class WebShell: NSObject {
 
     func textSizeChanged() {
         install()
-        Task { await call("textSize(\(Self.textPercent))") }
+        send("textSize(\(Self.textPercent))")
     }
     #endif
 
@@ -221,8 +221,11 @@ final class WebShell: NSObject {
     @discardableResult
     func call(_ what: String) async -> Any? { try? await web.callAsyncJavaScript("return await window.__haoduoyuShell?.\(what)", contentWorld: .page) }
 
+    /// 叫一声就行，不等回答。
+    func send(_ what: String) { Task { _ = await call(what) } }
+
     /// 返回上一层。先收起最上面的东西，已经在首页就什么也不做。
-    func goBack() { Task { await call("back()") } }
+    func goBack() { send("back()") }
 
     func heard(_ action: String, _ fields: [String: Any]) {
         switch action {

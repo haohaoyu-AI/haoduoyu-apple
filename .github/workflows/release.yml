@@ -67,8 +67,7 @@ jobs:
           [ ! -d /Applications/Xcode_27.2.app ] || export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
           echo "DEVELOPER_DIR=${DEVELOPER_DIR:-$(xcode-select -p)}" >> "$GITHUB_ENV"
           xcodebuild -version
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet xcodegen
-          xcodegen generate
+          bash .github/scripts/xcodegen.sh
       - name: 打包，检查苹果会拒收的地方
         env:
           TEAM: ${{ needs.plan.outputs.team }}
