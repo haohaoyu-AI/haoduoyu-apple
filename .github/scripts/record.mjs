@@ -164,6 +164,7 @@ export const recordingStages = [
       await sleep(3000);
       must((await device.takes()).find(take => take.id === kept.id).saved === kept.saved, '退出以后还在录');
       must(await device.owner() === '', '退出以后还记着原来的人');
+      must(await device.today() === null, '退出以后小组件还留着内容');
       await ask(`const form = document.querySelector('#login-form');
         for (const [name, value] of Object.entries(${JSON.stringify({username: site.username, password: site.password})})) {
           form.elements[name].value = value;

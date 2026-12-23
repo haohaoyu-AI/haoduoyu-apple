@@ -53,6 +53,7 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
         switch command.text("type") {
         case "lecture": command.text("action") == "bind" ? bind(command) : run(command)
         case "page":
+            if command.text("script") == "missing" { shell.incomplete() }
             switch command.text("login") {
             case "lost": signOut()
             case "check": signedIn()

@@ -147,6 +147,8 @@ const answered = (calls, path) => calls.some(call => call.path === path && call.
 const stages = [
   {name: '0-no-network', title: '第一次打开就没网：显示“暂时连不上”', online: false, settle: 3000,
     expect: state => state.phase === 'failed'},
+  ...(phone ? [{name: '0-no-script', title: '第一次打开，网页到了脚本没到：也显示“暂时连不上”，不会一直转圈', online: true, fault: '/app.js', settle: 3000,
+    expect: state => state.phase === 'failed' && state.problem === 'app.js'}] : []),
   {name: '1-login', title: '联网，在网页里登录', online: true, signIn: true, settle: 20_000,
     expect: state => shown(state) && state.submitted && state.serviceWorkerActive && state.caches > 0,
     also: calls => answered(calls, '/api/v1/auth/login') || '网站没收到登录'},
@@ -199,6 +201,8 @@ const save = () => writeFile(join(shots, 'result.json'),
   JSON.stringify({device: device?.label, trouble, results, calls: site.calls}, null, 2));
 
 async function walk(stage) {
+  site.faults.clear();
+  if (stage.fault) site.faults.add(stage.fault);
   await (stage.online ? site.online() : site.offline());
   if (await listening() !== stage.online) throw new Error('假数据网站的开关没生效');
   const before = site.calls.length;

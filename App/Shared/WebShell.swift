@@ -20,6 +20,7 @@ final class WebShell: NSObject {
     @ObservationIgnored var loaded: () -> Void = {}
     /// App 自己正在录音。这时网页要用麦克风一律不给。
     @ObservationIgnored var microphoneTaken: () -> Bool = { false }
+    @ObservationIgnored private var missing = false
     /// 第一次打开哪一页。
     @ObservationIgnored private var first = Site.home
 
@@ -42,6 +43,7 @@ final class WebShell: NSObject {
     /// 打开网站，或者重新打开。要接的东西都接好以后再叫它。
     func open() {
         phase = .loading
+        missing = false
         web.load(URLRequest(url: first))
     }
 
@@ -54,6 +56,13 @@ final class WebShell: NSObject {
         }
         let button = page == "focus" ? "[data-action=\"focus-open\"]" : ".mobile-nav [data-nav=\"\(page)\"]"
         web.evaluateJavaScript("(() => { const button = document.querySelector('\(button)'); if (button) button.click(); else location.assign('/?page=\(page)'); })()")
+    }
+
+    /// 网页到了，但它的脚本没到，等于没打开。
+    func incomplete() {
+        missing = true
+        problem = "app.js"
+        if phase == .ready { phase = .failed }
     }
 
     func openOutside(_ url: URL) {
@@ -104,7 +113,7 @@ extension WebShell: WKNavigationDelegate {
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        phase = .ready
+        phase = missing ? .failed : .ready
         first = Site.home
         loaded()
     }

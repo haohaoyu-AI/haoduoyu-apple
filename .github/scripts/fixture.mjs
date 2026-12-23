@@ -53,10 +53,13 @@ export async function startFixture(webDir, origin, certificate) {
   }
 
   const calls = [];
+  /** 这些地址一请求就断线。 */
+  const faults = new Set();
   async function handle(incoming, outgoing) {
     // 一到就记，办完再补结果：上一次打开时没办完的慢请求，不会算到下一步头上。
     const call = {method: incoming.method, path: incoming.url.split('?')[0], status: 0, agent: incoming.headers['user-agent'] ?? ''};
     calls.push(call);
+    if (faults.has(call.path)) return incoming.socket.destroy();
     try {
       const chunks = [];
       for await (const chunk of incoming) chunks.push(chunk);
@@ -81,7 +84,7 @@ export async function startFixture(webDir, origin, certificate) {
 
   let server = null;
   return {
-    username: USERNAME, password: PASSWORD, todos, calls, read, archive,
+    username: USERNAME, password: PASSWORD, todos, calls, faults, read, archive,
     async online() {
       if (server) return;
       server = certificate ? https.createServer(certificate, handle) : http.createServer(handle);
