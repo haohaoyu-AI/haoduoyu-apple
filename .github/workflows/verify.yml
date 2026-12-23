@@ -1,0 +1,79 @@
+name: 外壳验证
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shell:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: iOS, mode: ios, scheme: Haoduoyu-iOS, test: 'generic/platform=iOS Simulator', products: Debug-iphonesimulator, release: 'generic/platform=iOS'}
+          - {name: Mac, mode: macos, scheme: Haoduoyu-macOS, test: 'platform=macOS,arch=arm64', products: Debug, release: 'generic/platform=macOS'}
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: 取网站代码，只用来在本机跑假数据
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: haohaoyu-AI/haoduoyu-web
+          ref: 15aa3e3aac0b55c8c046048d0215e39edbbcc1e0
+          path: web
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - name: 先开模拟器，边开边编译
+        if: matrix.mode == 'ios'
+        run: node .github/scripts/check.mjs boot
+      - name: 准备假数据网站
+        working-directory: web
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/build.mjs
+      - name: 生成 Xcode 工程
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet xcodegen
+          xcodegen generate
+          xcodebuild -version
+      - name: 编译测试版
+        run: >
+          xcodebuild build -quiet -project Haoduoyu.xcodeproj -scheme ${{ matrix.scheme }} -configuration Debug
+          -destination '${{ matrix.test }}' -derivedDataPath build ARCHS=arm64
+      - name: 登录、重开、断网重开
+        run: node .github/scripts/check.mjs ${{ matrix.mode }} build/Build/Products/${{ matrix.products }}/Haoduoyu.app
+      - name: 编译正式版，确认不带测试入口
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          xcodebuild build -quiet -project Haoduoyu.xcodeproj -scheme ${{ matrix.scheme }} -configuration Release \
+            -destination '${{ matrix.release }}' -derivedDataPath release ARCHS=arm64 ${{ matrix.mode == 'ios' && 'CODE_SIGNING_ALLOWED=NO' || '' }}
+          app=$(find release/Build/Products -maxdepth 2 -name Haoduoyu.app)
+          binary=$(find "$app" -type f -name Haoduoyu | head -1)
+          plist=$(find "$app" -maxdepth 2 -name Info.plist | head -1)
+          strings -a "$binary" > strings.txt
+          strings -a "$(find build/Build/Products -type f -name Haoduoyu | head -1)" > debug-strings.txt
+          grep -q HDY_ debug-strings.txt
+          grep -q 'https://haoduoyu.xyz/' strings.txt
+          if grep -E 'HDY_|127\.0\.0\.1' strings.txt; then echo '正式版里混进了测试入口'; exit 1; fi
+          test "$(plutil -extract WKAppBoundDomains json -o - "$plist")" = '["haoduoyu.xyz"]'
+          if plutil -extract NSAppTransportSecurity json -o - "$plist"; then echo '正式版不该放开 http'; exit 1; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: ${{ matrix.name }}-验证结果
+          path: artifacts
+          if-no-files-found: ignore

@@ -1,0 +1,49 @@
+# XcodeGen 按这份文件生成 Haoduoyu.xcodeproj，工程文件本身不入库。
+name: Haoduoyu
+options:
+  createIntermediateGroups: true
+  deploymentTarget: {iOS: "26.0", macOS: "26.0"}
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    GENERATE_INFOPLIST_FILE: "NO"
+    ENABLE_DEBUG_DYLIB: "NO"
+    CODE_SIGN_STYLE: Manual
+targets:
+  Haoduoyu-iOS:
+    type: application
+    platform: iOS
+    sources: [App/Shared, App/iOS]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: xyz.haoduoyu.apple
+        PRODUCT_NAME: Haoduoyu
+        TARGETED_DEVICE_FAMILY: "1"
+        "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+      configs:
+        Debug: {INFOPLIST_FILE: App/Config/iOS-Debug.plist}
+        Release: {INFOPLIST_FILE: App/Config/iOS.plist}
+  Haoduoyu-macOS:
+    type: application
+    platform: macOS
+    sources: [App/Shared, App/macOS]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: xyz.haoduoyu.apple
+        PRODUCT_NAME: Haoduoyu
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: "YES"
+      configs:
+        Debug: {INFOPLIST_FILE: App/Config/macOS-Debug.plist}
+        Release: {INFOPLIST_FILE: App/Config/macOS.plist}
+schemes:
+  Haoduoyu-iOS:
+    build: {targets: {Haoduoyu-iOS: all}}
+    run: {config: Debug}
+    archive: {config: Release}
+  Haoduoyu-macOS:
+    build: {targets: {Haoduoyu-macOS: all}}
+    run: {config: Debug}
+    archive: {config: Release}
