@@ -158,6 +158,8 @@ jobs:
       - name: 登录、重开、断网重开、录音
         if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
         timeout-minutes: 75
+        env:
+          HDY_ONLY: ${{ github.event.head_commit.message }}
         run: |
           set -o pipefail
           node .github/scripts/check.mjs ${{ matrix.mode }} "$DEBUG_APP" 2>&1 | tee check.log

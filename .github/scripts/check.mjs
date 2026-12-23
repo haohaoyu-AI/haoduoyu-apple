@@ -158,7 +158,14 @@ const stages = [
     expect: state => state.phase === 'failed' && state.problem === 'app.js'}] : []),
   {name: '1-login', title: '联网，在网页里登录', online: true, signIn: true, settle: 20_000,
     expect: state => shown(state) && state.submitted && state.serviceWorkerActive && state.caches > 0,
-    also: calls => answered(calls, '/api/v1/auth/login') || '网站没收到登录'},
+    also: calls => answered(calls, '/api/v1/auth/login') || '网站没收到登录',
+    // 第一次登录后不用重开，小组件就要有内容、录音就要能用。只在这一步查得到：别的步骤都是重新打开过的。
+    ...(phone ? {async act({until, device, ask}) {
+      await until('刚登录，小组件就有待办', async () => (await device.today())?.rows?.length > 0);
+      await until('刚登录，录音就认得人', async () => Boolean(await device.owner()));
+      await sleep(5000);
+      if (!await device.today()) throw new Error('登录以后，小组件又变回了未登录');
+    }} : {})},
   {name: '2-reopen', after: '1-login', title: '关掉重开：不用再登录，看到待办', online: true, settle: 8000,
     expect: state => seesTodos(state) && !state.submitted && state.controlled,
     // 网站每次联网打开待办页都会发一次 todo-carry，正好证明经过离线层的写入也被网站接受。
@@ -177,6 +184,15 @@ const stages = [
     also: calls => calls.length === 0 || '没登记的域名也连上了网站'},
     ...[...shellStages, ...recordingStages, ...todayStages].map(stage => ({online: true, settle: 2000, expect: shown, ...stage}))] : []),
 ];
+
+// 提交说明里写着 [走查 6-record 9] 时，只走点名的几步和它们之前必须走的，好快点看到结果。这样的一轮永远不算通过。
+const only = process.env.HDY_ONLY?.match(/\[走查 ([^\]]+)\]/)?.[1].split(/[\s,，、]+/).filter(Boolean);
+if (only) {
+  const chosen = new Set(stages.filter(stage => only.some(name => stage.name.startsWith(name))).map(stage => stage.name));
+  for (const stage of stages.toReversed()) if (chosen.has(stage.name) && stage.after) chosen.add(stage.after);
+  stages.splice(0, stages.length, ...stages.filter(stage => chosen.has(stage.name)));
+  console.log('这一轮只走：' + stages.map(stage => stage.name).join('、'));
+}
 
 let asked = Date.now();
 /** 在 App 的网页里跑一段脚本，等它的回答。给了 native 就不碰网页，替人点原生的东西。 */
@@ -250,15 +266,16 @@ async function walk(stage) {
 try {
   device = phone ? phoneDriver(await pickPhone(), shots) : macDriver(shots);
   await device.prepare();
-  if (phone) for (const page of galleryPages) {
+  if (phone && (!only || only.includes('gallery'))) for (const page of galleryPages) {
     await device.launch({HDY_WIDGET_GALLERY: page});
     await sleep(6000);
     await device.picture('gallery-' + page).catch(error => console.log('截图没成功：' + oneLine(error)));
   }
   for (const stage of stages) {
-    const ready = !stage.after || results.find(row => row.name === stage.after)?.passed;
+    const ready = !stage.after || results.find(row => row.name === stage.after)?.passed, began = Date.now();
     results.push({...(ready ? await walk(stage) : {name: stage.name, title: stage.title, passed: false, reason: '前一步没通过，没有走'}), trial: Boolean(stage.trial)});
     console.log(JSON.stringify(results.at(-1), null, 2));
+    console.log(`${results.at(-1).passed ? '通过' : '没通过'}：${stage.name}，用了 ${Math.round((Date.now() - began) / 1000)} 秒`);
     await save(); // 每一步做完就存，后面卡住也留得下。
   }
 } catch (error) {
@@ -279,4 +296,4 @@ try {
   await Promise.race([site.close(), sleep(10_000)]);
 }
 // 标了“试验”的不算数：系统界面换个版本就可能点不到，先看它稳不稳。
-process.exit(!trouble && results.length === stages.length && results.every(row => row.passed || row.trial) ? 0 : 1);
+process.exit(!trouble && !only && results.length === stages.length && results.every(row => row.passed || row.trial) ? 0 : 1);
