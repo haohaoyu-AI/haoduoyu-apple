@@ -33,8 +33,9 @@ async function pickPhone() {
     const version = runtime.match(/iOS-(\d+)-(\d+)/)?.slice(1).map(Number);
     return version ? list.filter(device => device.name.startsWith('iPhone')).map(device => ({...device, version})) : [];
   }).sort((a, b) => b.version[0] - a.version[0] || b.version[1] - a.version[1]);
-  // 先挑最新系统里的普通 iPhone。iOS 27.1 的模拟器只有折叠屏 iPhone Duo，两块屏，截图会报错。
-  const best = phones.find(device => /^iPhone \d+$/.test(device.name)) ?? phones[0];
+  // 先挑指明的那一版系统，再挑最新的。都要普通 iPhone：折叠屏 iPhone Duo 有两块屏，截图会报错。
+  const plain = phones.filter(device => /^iPhone \d+$/.test(device.name));
+  const best = plain.find(device => device.version.join('.') === process.env.HDY_PHONE_OS) ?? plain[0] ?? phones[0];
   if (!best) throw new Error('这台机器上没有可用的 iPhone 模拟器');
   return {udid: best.udid, label: `${best.name}，iOS ${best.version.join('.')} 模拟器`};
 }
