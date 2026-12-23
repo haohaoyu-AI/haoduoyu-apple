@@ -211,7 +211,7 @@ export const recordingStages = [
         }
         form.requestSubmit(); return true;`);
       // 等不到的时候说清楚卡在哪一环：网页认不认人、手机认不认人、那段录音还在不在、再问一次出不出来。
-      let tries = 0, nudged = '';
+      let tries = 0, nudged = '', stuck = '';
       await until('登回来接得上', async () => {
         const now = await ask(look);
         if (now.button === '继续') return now;
@@ -220,8 +220,10 @@ export const recordingStages = [
           return {recorder: typeof window.__phoneRecorder, owner: Boolean(window.__recordingOwner?.()), saved: Boolean(session), scope: Boolean(session?.recordingScope),
             grant: Object.keys(localStorage).some(key => key.startsWith('haoduoyu:lecture:')), page: new URLSearchParams(location.search).get('page')};`);
         const takes = (await device.takes()).map(take => ({mine: take.id === kept.id, ended: Boolean(take.ended), saved: take.saved}));
-        return `网页上 ${JSON.stringify({open: now.open, button: now.button, login: now.login, choice: now.choice.slice(0, 20)})}，网页认人 ${JSON.stringify(page)}，手机${await device.owner() ? '认得人' : '没认人'}，手机里 ${JSON.stringify(takes)}${nudged}`;
+        return stuck = `网页上 ${JSON.stringify({open: now.open, button: now.button, login: now.login, choice: now.choice.slice(0, 20)})}，网页认人 ${JSON.stringify(page)}，手机${await device.owner() ? '认得人' : '没认人'}，手机里 ${JSON.stringify(takes)}${nudged}`;
       }, found => typeof found === 'object');
+      // 要测试替网页多问一次才出来，就是 App 登回来以后漏了一次通知，不能算过。
+      must(!nudged, `登回来一分钟没接上，替网页再问一次才出来。问之前：${stuck}`);
       await finish(tools);
       await ask(command('delete', kept.id));
       await until('删掉', async () => !(await device.takes()).some(take => take.id === kept.id));
