@@ -14,6 +14,8 @@ actor Uploader {
     private var again = false
     /// 登录过期了的，等网页重新登录、核对过身份再传。
     private var waitingForLogin: Set<String> = []
+    /// 手机一点空间都没有时，“过一会儿再试”记不进磁盘，先记在内存里，不然同一条会不停地重来。
+    private var resting: [String: Int] = [:]
 
     init(store: TakeStore, site: SiteClient, cookie: @escaping @Sendable () async -> String?,
          now: @escaping @Sendable () -> Int = { Int(Date.now.timeIntervalSince1970 * 1000) }, changed: @escaping @Sendable (String?) -> Void = { _ in }) {
@@ -51,13 +53,17 @@ actor Uploader {
     }
 
     /// 最早什么时候还有事做。空的表示没有。
-    func nextTime() -> Int? { store.mine().filter { active($0) && !waitingForLogin.contains($0.id) }.map { $0.retry ? 0 : $0.next }.min() }
+    func nextTime() -> Int? {
+        store.mine().filter { active($0) && !waitingForLogin.contains($0.id) }.map { max($0.retry ? 0 : $0.next, resting[$0.id] ?? 0) }.min()
+    }
 
     private func active(_ take: Take) -> Bool { take.ended && !take.isPending && !take.blocked && (take.deleting || take.saved > 0) }
 
     /// 先录的先传。
     private func due() -> String? {
-        store.mine().reversed().first { active($0) && !waitingForLogin.contains($0.id) && ($0.retry || $0.next <= now()) }?.id
+        store.mine().reversed().first {
+            active($0) && !waitingForLogin.contains($0.id) && (resting[$0.id] ?? 0) <= now() && ($0.retry || $0.next <= now())
+        }?.id
     }
 
     // MARK: 一条录音的一趟
@@ -75,6 +81,7 @@ actor Uploader {
         }
         // 不管走到哪一步，都不能让同一条立刻再来一遍。
         if due() == id { postpone(id, store.read(id)?.error ?? "") }
+        if due() == id { resting[id] = now() + 60_000 }
     }
 
     private func settle(_ id: String, _ refusal: Refusal) {

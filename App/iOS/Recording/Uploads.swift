@@ -64,10 +64,12 @@ final class Uploads {
     private func work(_ job: @escaping @Sendable (Uploader) async -> Void) {
         timer?.cancel()
         hold()
+        // 先约好下次，再动手传：传到一半被系统停下，后面的话就轮不到说了。
+        if remaining > 0 { askForLater(.now.addingTimeInterval(60)) }
         Task {
             await job(uploader)
-            letGo()
             await planNext()
+            letGo()
             changed()
         }
     }
@@ -107,7 +109,7 @@ final class Uploads {
     /// 系统交来的一件活。只能说一次“做完了”，说两次会出错。
     @MainActor private final class Handed {
         let task: BGTask
-        private var over = false
+        private(set) var over = false
         init(_ task: BGTask) { self.task = task }
         func done(_ success: Bool) {
             guard !over else { return }
@@ -147,15 +149,23 @@ final class Uploads {
         // 系统要收回时间，或者人在进度条上点了取消：手上这段断了没关系，下次从断的那一小块接着来。
         handed.task.expirationHandler = { [weak self] in
             Task { @MainActor in
-                self?.carried = nil
+                self?.askForLater(.now.addingTimeInterval(60))
+                if self?.carried === handed { self?.carried = nil }
                 handed.done(false)
             }
         }
         Task {
             await uploader.wake()
-            if carried === handed { carried = nil }
-            handed.done(true)
+            // 断一下网、网站忙一下，不等于传完了。时间还在手里，就等到点再试，直到传完，或系统来收。
+            while !handed.over, remaining > 0, let next = await uploader.nextTime() {
+                let wait = Double(next) / 1000 - Date.now.timeIntervalSince1970
+                guard wait < 600 else { break }
+                try? await Task.sleep(for: .seconds(max(1, wait)))
+                await uploader.wake()
+            }
             await planNext()
+            if carried === handed { carried = nil }
+            handed.done(remaining == 0)
         }
     }
 
@@ -173,13 +183,18 @@ final class Uploads {
 
     /// App 开着就到点再试；关了以后，请系统在有网、有空时叫醒一次。
     private func planNext() async {
-        guard let next = await uploader.nextTime() else { return }
+        guard let next = await uploader.nextTime() else { return BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.laterTask) }
         let date = Date(timeIntervalSince1970: max(Double(next) / 1000, Date.now.timeIntervalSince1970 + 1))
         timer?.cancel()
         timer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(date.timeIntervalSinceNow))
             if !Task.isCancelled { self?.go() }
         }
+        askForLater(date)
+    }
+
+    /// 同一个名字只留最后一次约的。
+    private func askForLater(_ date: Date) {
         let later = BGProcessingTaskRequest(identifier: Self.laterTask)
         later.requiresNetworkConnectivity = true
         later.earliestBeginDate = date

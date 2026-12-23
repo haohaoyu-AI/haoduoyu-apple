@@ -170,6 +170,25 @@ final class UploaderTests: FolderTestCase {
         XCTAssertEqual(store.read(id)?.site, true)
     }
 
+    /// 手机一点空间都没有：记不下“过一会儿再试”，也不能不停地重来。
+    func testAFullPhoneDoesNotMakeTheUploaderSpin() async throws {
+        try put(id, seconds: [2])
+        let home = store.audio(id, 1).deletingLastPathComponent().path
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: home)
+        let uploader = makeUploader()
+        await uploader.wake()
+        let asked = site.log.count
+        await uploader.wake()
+        XCTAssertEqual(site.log.count, asked)
+        let next = await uploader.nextTime()
+        XCTAssertEqual(next, clock.withLock { $0 } + 60_000)
+        // 腾出空间以后，到点接着传。
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: home)
+        clock.withLock { $0 += 60_000 }
+        await uploader.wake()
+        XCTAssertEqual(store.read(id)?.site, true)
+    }
+
     // MARK: 大文件分小块
 
     func testAFullPartGoesInBlocksAndResumesAtTheMissingOne() async throws {
