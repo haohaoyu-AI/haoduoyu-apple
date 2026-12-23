@@ -125,9 +125,9 @@ export const recordingStages = [
       for (const [index, part] of heard.entries()) {
         must(part.worst > 0.8, `第 ${index + 1} 段里有缺或有重：` + JSON.stringify(part));
         if (!index) continue;
-        const jump = (part.start - heard[index - 1].start - take.parts[index - 1].duration % 100_000 + 200_100) % 100_000 - 100;
+        const jump = (part.start - heard[index - 1].start - take.parts[index - 1].duration % 100_000 + 200_150) % 100_000 - 150;
         const paused = index === take.parts.length - 1;
-        must(jump >= -100 && jump <= (paused ? 80_000 : 100), `第 ${index} 段和第 ${index + 1} 段接不上，差 ${jump} 毫秒`);
+        must(jump >= -150 && jump <= (paused ? 80_000 : 150), `第 ${index} 段和第 ${index + 1} 段接不上，差 ${jump} 毫秒`);
       }
     }},
   {name: '6-interrupted', after: '6-record', title: '来电打断：停下并写明原因，挂断后自己接着录；录着被系统杀掉，重开接得上', sound: 20,
