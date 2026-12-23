@@ -368,6 +368,13 @@
   // Record the entire gesture. Keyboard and accessibility clicks have no pointer.
   let press;
   window.addEventListener('pointerdown', event => {
+    // iOS：网站不知道 App 正在录，按住说话会去开麦克风，被拒绝以后只会说手机没给权限。先在这里拦下说清楚。
+    if (take && !take.paused && event.target.closest?.('#app-voice-button')) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      hint('正在录音，先结束这条再按住说话');
+      return;
+    }
     if (!event.isPrimary) { if (press) press.cancelled = true; return; }
     const key = event.target.closest?.('.nav-record,[data-phone=pause],[data-phone=finish],[data-phone=cancel-take]');
     press = {key, id:event.pointerId, x:event.clientX, y:event.clientY, take:take?.id, paused:take?.paused};

@@ -54,6 +54,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: xyz.haoduoyu.apple
         PRODUCT_NAME: Haoduoyu
         CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_ENTITLEMENTS: App/Config/macOS.entitlements
         ENABLE_HARDENED_RUNTIME: "YES"
       configs:
         Debug: {INFOPLIST_FILE: App/Config/macOS-Debug.plist}

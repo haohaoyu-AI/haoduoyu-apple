@@ -18,10 +18,7 @@
   })});
   // 网站在别处退出、过期，或刚登录、刚改了待办，App 要马上知道。
   const send = fields => handler.postMessage(JSON.stringify({type: 'page', ...fields}));
-  // 网页到了、脚本没下载下来（第一次打开时断了网），会一直转圈。告诉 App，换成“连不上”和重试。
-  addEventListener('error', event => {
-    if (event.target?.tagName === 'SCRIPT' && new URL(event.target.src, location.href).pathname === '/app.js') send({script: 'missing'});
-  }, true);
+
   const original = window.fetch;
   window.fetch = async function (input, init) {
     const response = await original.call(this, input, init);
@@ -33,7 +30,7 @@
     else if (response.status === 401) response.clone().json().then(body => {
       if (body?.error?.code === 'LOGIN_REQUIRED') send({login: 'lost'});
     }, () => {});
-    if (response.ok && !['GET', 'HEAD'].includes(method) && /todo|focus|widget-settings/.test(path)) send({todos: 'changed'});
+    if (response.ok && !['GET', 'HEAD'].includes(method) && /todo(?!-parse)|focus|widget-settings/.test(path)) send({todos: 'changed'});
     return response;
   };
   window.dispatchEvent(new Event('haoduoyu-app-ready'));

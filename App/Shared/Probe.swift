@@ -3,6 +3,8 @@ import Foundation
 import WebKit
 #if os(macOS)
 import AppKit
+#else
+import UIKit
 #endif
 
 /// 只编进测试版，正式版里没有。云端测试用它在网页里填假账号登录、点按钮，并把看到的页面状态写进文件。
@@ -38,58 +40,89 @@ enum Probe {
     return true;
     """
 
+    /// 最近一次读到的网页状态。网页弹着确认框时整个停住，读它会一直等，所以读网页和写状态分开。
+    @MainActor
+    private final class Seen {
+        var page: [String: Any] = [:]
+        var reading = false
+        var submitted = false
+        var todosAfter = -1
+    }
+
     static func run(_ shell: WebShell) async {
         let environment = ProcessInfo.processInfo.environment
         guard let name = environment["HDY_PROBE"] else { return }
         let folder = environment["HDY_PROBE_DIR"].map { URL(filePath: $0, directoryHint: .isDirectory) }
             ?? URL.documentsDirectory.appending(path: "probe", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let clock = ContinuousClock()
-        let start = clock.now
-        var submitted = false
-        var todosAfter: Int?
-        // 测试脚本把要在网页里做的事写进 ask.json，做完的结果写进 answer.json，靠编号对上。
+        let clock = ContinuousClock(), start = clock.now, seen = Seen()
+        func elapsed() -> Int { Int((clock.now - start) / Duration.milliseconds(1)) }
+        // 测试脚本把要做的事写进 ask.json，做完的结果写进 answer.json，靠编号对上。
         let question = folder.appending(path: "ask.json")
         var answered = asked(in: question)?.id ?? 0
         while !Task.isCancelled {
-            var state: [String: Any] = ["phase": "\(shell.phase)", "problem": shell.problem]
-            do {
-                let page = try await shell.web.callAsyncJavaScript(read, contentWorld: .page)
-                if let page = page as? [String: Any] { state.merge(page) { $1 } }
-                if !submitted, state["login"] as? Bool == true,
-                   let user = environment["HDY_TEST_USER"], let password = environment["HDY_TEST_PASSWORD"] {
-                    let sent = try await shell.web.callAsyncJavaScript(
-                        signIn, arguments: ["user": user, "password": password], contentWorld: .page)
-                    submitted = sent as? Bool ?? false
+            if !seen.reading {
+                seen.reading = true
+                Task {
+                    seen.page = await look(shell, seen, environment["HDY_TEST_USER"], environment["HDY_TEST_PASSWORD"])
+                    if seen.todosAfter < 0, let todos = seen.page["todos"] as? String, !todos.isEmpty { seen.todosAfter = elapsed() }
+                    seen.reading = false
                 }
-            } catch {
-                state["error"] = String(describing: error)
             }
-            let sinceStart: Duration = clock.now - start
-            let elapsed = Int(sinceStart / Duration.milliseconds(1))
-            if todosAfter == nil, let todos = state["todos"] as? String, !todos.isEmpty { todosAfter = elapsed }
-            state["submitted"] = submitted
-            state["elapsed"] = elapsed
-            state["todosAfter"] = todosAfter ?? -1
-            if let data = try? JSONSerialization.data(withJSONObject: state, options: [.sortedKeys]) {
-                try? data.write(to: folder.appending(path: name + ".json"), options: .atomic)
-            }
+            var state: [String: Any] = ["phase": "\(shell.phase)", "problem": shell.problem, "view": shell.view, "question": shell.question?.message ?? "",
+                                        "sheet": sheetOpen(shell), "submitted": seen.submitted, "elapsed": elapsed(), "todosAfter": seen.todosAfter]
+            state.merge(seen.page) { native, _ in native }
+            write(state, folder.appending(path: name + ".json"))
             if let ask = asked(in: question), ask.id != answered {
                 answered = ask.id
-                var answer: [String: Any] = ["id": ask.id]
-                do { answer["value"] = try await shell.web.callAsyncJavaScript(ask.code, contentWorld: .page) ?? NSNull() }
-                catch { answer["error"] = String(describing: error) }
-                if let data = try? JSONSerialization.data(withJSONObject: answer) {
-                    try? data.write(to: folder.appending(path: "answer.json"), options: .atomic)
-                }
+                Task { write(await answer(ask, shell), folder.appending(path: "answer.json")) }
             }
             try? await Task.sleep(for: .milliseconds(200))
         }
     }
 
+    private static func look(_ shell: WebShell, _ seen: Seen, _ user: String?, _ password: String?) async -> [String: Any] {
+        do {
+            let page = try await shell.web.callAsyncJavaScript(read, contentWorld: .page) as? [String: Any] ?? [:]
+            if !seen.submitted, page["login"] as? Bool == true, let user, let password {
+                let sent = try await shell.web.callAsyncJavaScript(signIn, arguments: ["user": user, "password": password], contentWorld: .page)
+                seen.submitted = sent as? Bool ?? false
+            }
+            return page
+        } catch { return ["error": String(describing: error)] }
+    }
+
+    private static func answer(_ ask: Ask, _ shell: WebShell) async -> [String: Any] {
+        var answer: [String: Any] = ["id": ask.id]
+        switch ask.native {
+        // 替人点原生的东西：弹框上的按钮、返回、收起面板。
+        case "yes": shell.question?.answer(ask.code)
+        case "no": shell.question?.answer(nil)
+        case "back": shell.goBack()
+        case "away": shell.putAway()
+        default:
+            do { answer["value"] = try await shell.web.callAsyncJavaScript(ask.code, contentWorld: .page) ?? NSNull() }
+            catch { answer["error"] = String(describing: error) }
+        }
+        return answer
+    }
+
+    private static func write(_ value: [String: Any], _ file: URL) {
+        if let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]) { try? data.write(to: file, options: .atomic) }
+    }
+
     private struct Ask: Decodable {
         let id: Int
         let code: String
+        var native: String?
+    }
+
+    private static func sheetOpen(_ shell: WebShell) -> Bool {
+        #if os(iOS)
+        shell.topController is UIActivityViewController
+        #else
+        false
+        #endif
     }
 
     private static func asked(in file: URL) -> Ask? {

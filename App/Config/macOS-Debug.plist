@@ -12,6 +12,7 @@
   <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
   <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
   <key>NSMicrophoneUsageDescription</key><string>用来录日记、长录音和碎碎念。录好后由你决定要不要上传。</string>
+  <key>NSLocalNetworkUsageDescription</key><string>边说边出字要连语音服务，系统可能会问这一句。好多鱼不会查找你家里的设备。</string>
   <key>LSMinimumSystemVersion</key><string>$(MACOSX_DEPLOYMENT_TARGET)</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>WKAppBoundDomains</key>

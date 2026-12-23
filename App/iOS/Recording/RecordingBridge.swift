@@ -24,6 +24,7 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
     /// 网页把录音界面画出来了。
     private var drawn = false
     private var alarmShown = false
+    private var quiet = false
     private var noticesAllowed = true
     private var levels: Task<Void, Never>?
     private var levelRun = 0
@@ -52,7 +53,7 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
         switch command.text("type") {
         case "lecture": command.text("action") == "bind" ? bind(command) : run(command)
         case "page":
-            if command.text("script") == "missing" { shell.incomplete() }
+
             switch command.text("login") {
             case "lost": signOut()
             case "check": signedIn()
@@ -125,9 +126,12 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
 
     private func run(_ command: Reply) {
         let action = command.text("action"), id = command.text("id")
-        if action == "logout" { return signOut() }
-        // 录音界面盖着整个屏幕时，从左边缘滑一下不能把底下的网页滑走。
-        if action == "overlay" { return web.allowsBackForwardNavigationGestures = !command.flag("open") }
+        if action == "logout" {
+            // 网站只是不给录音授权时也会说 logout。登录的还是同一个人，正在录的就接着录。
+            guard !command.flag("siteLoginLost"), !person.isEmpty, command.text("pageOwner") == person else { return signOut() }
+            grant = ""
+            return resetPage()
+        }
         guard bound, command.text("pageOwner") == person else { return }
         if action == "snapshot" {
             if command.flag("level") { pushLevels() } else { levels?.cancel() }
@@ -204,7 +208,8 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
         Task { await shell.tell(text) }
     }
 
-    private func askForMicrophone() {
+    /// 没给麦克风权限时，带人去“设置”里打开。
+    func askForMicrophone() {
         guard let host = shell.topController else { return }
         let alert = UIAlertController(title: "还不能录音", message: "请在“设置”里允许好多鱼使用麦克风。", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "以后再说", style: .cancel))
@@ -239,13 +244,13 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
     // MARK: 告诉网页现在怎样
 
     /// 录音时网页别抢声音：网页放录音、用麦克风，都会让 iPhone 把我们的录音停掉。
-    private func quietPage(_ quiet: Bool) {
-        web.setAllMediaPlaybackSuspended(quiet)
-        if quiet { web.setMicrophoneCaptureState(.none) }
+    /// WebKit 数着叫了几次，叫两次“停”就要叫两次“放”，所以只在真的变了时才叫。网页重新打开也还算数，不用再叫。
+    private func quietPage(_ now: Bool) {
+        if now { web.setMicrophoneCaptureState(.none) }
+        guard now != quiet else { return }
+        quiet = now
+        web.setAllMediaPlaybackSuspended(now)
     }
-
-    /// 网页整个重新打开过。
-    func pageLoaded() { if recorder.isRecording { quietPage(true) } }
 
     /// 回到前台、从提醒点进来。
     func appear() {

@@ -9,6 +9,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import {promisify} from 'node:util';
 import {startFixture} from './fixture.mjs';
 import {recordingStages} from './record.mjs';
+import {shellStages} from './shell.mjs';
 import {galleryPages, todayStages} from './today.mjs';
 
 const BUNDLE = 'xyz.haoduoyu.apple', PORT = 8797;
@@ -80,6 +81,11 @@ function phoneDriver({udid, label}, shots) {
     call: ringing => ringing ? writeFile(join(data, 'Documents/probe/interrupt'), '') : rm(join(data, 'Documents/probe/interrupt')),
     leave: () => simctl('launch', udid, 'com.apple.Preferences'),
     back: () => simctl('launch', udid, BUNDLE),
+    /** 下好了、还没交给人的文件。 */
+    async downloads() {
+      const folder = join(data, 'tmp/downloads');
+      return (await readdir(folder, {recursive: true}).catch(() => [])).filter(name => name.includes('.'));
+    },
     /** App 存给小组件的那一份。没登录就是空的。 */
     async today() {
       const folder = join((await simctl('get_app_container', udid, BUNDLE, 'groups')).split(/\s+/)[1], 'today');
@@ -168,14 +174,14 @@ const stages = [
     // WKErrorDomain 13 是 WKErrorNavigationAppBoundDomain：因为域名没登记被拦下，不是证书或网络问题。
     expect: state => state.phase === 'failed' && state.problem === 'WKErrorDomain 13',
     also: calls => calls.length === 0 || '没登记的域名也连上了网站'},
-    ...[...recordingStages, ...todayStages].map(stage => ({online: true, settle: 2000, expect: shown, ...stage}))] : []),
+    ...[...shellStages, ...recordingStages, ...todayStages].map(stage => ({online: true, settle: 2000, expect: shown, ...stage}))] : []),
 ];
 
 let asked = Date.now();
-/** 在 App 的网页里跑一段脚本，等它的回答。 */
-async function ask(code) {
+/** 在 App 的网页里跑一段脚本，等它的回答。给了 native 就不碰网页，替人点原生的东西。 */
+async function ask(code, native) {
   const id = ++asked;
-  await device.write('ask', {id, code});
+  await device.write('ask', {id, code, ...(native ? {native} : {})});
   for (const end = Date.now() + 60_000; Date.now() < end; await sleep(200)) {
     const answer = await device.read('answer').catch(() => null);
     if (answer?.id !== id) continue;
@@ -221,7 +227,8 @@ async function walk(stage) {
   if (!broken && stage.act && asExpected()) {
     // 直接杀掉再打开，和被系统关掉、没电是一回事。
     const relaunch = async () => { await device.quit(false); await launch(); };
-    try { await stage.act({ask, until, device, site, relaunch, picture: device.picture}); } catch (error) { broken = oneLine(error); }
+    const press = (button, text = '') => ask(text, button);
+    try { await stage.act({ask, press, until, device, site, relaunch, look: () => device.read(stage.name), picture: device.picture}); } catch (error) { broken = oneLine(error); }
   }
   if (!broken && asExpected()) {
     // 等登录凭证和离线数据写进磁盘，再看一眼：中途退出、跳回登录框、换成“连不上”的，都不算通过。

@@ -1,3 +1,4 @@
+import AVFAudio
 import SwiftUI
 import WebKit
 
@@ -37,7 +38,7 @@ final class PhoneApp {
     private var loaded = false
 
     private init() {
-        let web = shell.web, page = web.configuration.userContentController
+        let web = shell.web
         // 存不了录音时不接录音，网站仍然能用它自己的录法。
         if let store = try? TakeStore(root: URL.applicationSupportDirectory.appending(path: "Recordings", directoryHint: .isDirectory)) {
             let reminders = Reminders()
@@ -46,15 +47,21 @@ final class PhoneApp {
             bridge.signedOut = { [weak self] in self?.pageSignedOut() }
             bridge.signedIn = { [weak self] in self?.checkLogin() }
             bridge.todosChanged = { [weak self] in self?.today.changedOnPage() }
-            page.add(bridge, name: "haoduoyu")
-            page.addUserScript(WKUserScript(source: Self.script("app"), injectionTime: .atDocumentStart, forMainFrameOnly: true))
-            page.addUserScript(WKUserScript(source: Self.script("recorder"), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            let info = Bundle.main.infoDictionary ?? [:], version = info["CFBundleShortVersionString"] as? String ?? "", built = info["HDYBuildTime"] as? String ?? ""
+            web.configuration.userContentController.add(bridge, name: "haoduoyu")
+            shell.scripts = [PageScript.load("app", ["VERSION": version, "BUILT": built]), PageScript.load("recorder")]
+            shell.cards = [
+                PageCard(slot: "about", id: "version", title: "iPhone 版", rows: [
+                    .init(kind: "text", id: "now", text: "\(version)（\(info["CFBundleVersion"] as? String ?? "")）" + (built.isEmpty ? "" : " · \(built)"))]),
+                PageCard(slot: "todo", id: "widgets", title: "小组件和锁屏", rows: [
+                    .init(kind: "hint", id: "how", text: "桌面：按住空白处，点左上角“编辑”，再点“添加小组件”，搜“好多鱼”。锁屏：按住锁定屏幕，点“自定”，再点“添加小组件”。")]),
+            ]
             recording = bridge
         }
+        shell.microphoneDenied = { [weak self] in if AVAudioApplication.shared.recordPermission == .denied { self?.recording?.askForMicrophone() } }
         shell.loaded = { [weak self] in
             self?.loaded = true
             self?.checkLogin()
-            self?.recording?.pageLoaded()
         }
     }
 
@@ -71,7 +78,10 @@ final class PhoneApp {
         Task { await today.refresh() }
     }
 
-    func leave() { today.leave() }
+    func leave() {
+        shell.leave()
+        today.leave()
+    }
 
     // MARK: 登录
 
@@ -82,7 +92,10 @@ final class PhoneApp {
         }
     }
 
-    private func pageSignedOut() { Task { await today.signOut() } }
+    private func pageSignedOut() {
+        shell.putAway()
+        Task { await today.signOut() }
+    }
 
     /// 网页登录用的那一个 cookie。只取这一个，值不像样的不要。
     private static func token(_ web: WKWebView) async -> String? {
@@ -136,21 +149,5 @@ final class PhoneApp {
         if let speed = ProcessInfo.processInfo.environment["HDY_FAKE_SOUND"].flatMap(Int.init) { return ToneSource(speed: speed) }
         #endif
         return Microphone()
-    }
-
-    /// 读随 App 带着的页面脚本，把版本和网站地址填进去。
-    private static func script(_ name: String) -> String {
-        guard let file = Bundle.main.url(forResource: name, withExtension: "js"), var text = try? String(contentsOf: file, encoding: .utf8) else {
-            assertionFailure("缺少 \(name).js")
-            return ""
-        }
-        let info = Bundle.main.infoDictionary ?? [:]
-        let facts = ["ORIGIN": SiteClient(origin: Site.origin.absoluteString).origin, "VERSION": info["CFBundleShortVersionString"] as? String ?? "",
-                     "BUILT": info["HDYBuildTime"] as? String ?? ""]
-        for (key, value) in facts {
-            let quoted = (try? JSONEncoder().encode(value)).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""
-            text = text.replacingOccurrences(of: "{\(key)}", with: quoted)
-        }
-        return text
     }
 }

@@ -32,6 +32,9 @@ enum Site {
 
     static func page(_ name: String) -> URL { origin.appending(queryItems: [URLQueryItem(name: "page", value: name)]) }
 
+    /// 工作台只有首页这一个地址，换页都在它里面。
+    static func isWorkbench(_ url: URL) -> Bool { owns(url) && ["", "/", "/index.html"].contains(url.path()) }
+
     static func owns(_ url: URL) -> Bool {
         url.scheme == origin.scheme && url.host() == origin.host() && url.port == origin.port
             && url.user() == nil && url.password() == nil

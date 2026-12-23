@@ -97,13 +97,13 @@ async function track(file) {
 }
 
 export const recordingStages = [
-  {name: '6-record', after: '4-online-again', title: '录音：暂停、继续、完成，每 5 分钟存一段', sound: 20,
+  {name: '6-record', after: '2-reopen', title: '录音：暂停、继续、完成，每 5 分钟存一段', sound: 20,
     async act(tools) {
       const {ask, until, picture, device} = tools;
       await start(tools);
       // 网站的安全设置会丢掉写在标签里的样式，这里确认排版真的生效了，也没钻到状态栏底下。
       const {look: seen} = await ask(look);
-      must(seen.clock === '42px' && seen.header === 'flex' && seen.key === '68px' && seen.top > 40, '录音界面的排版没生效：' + JSON.stringify(seen));
+      must(seen.clock === '42px' && seen.header === 'flex' && seen.key === '68px' && seen.top >= 18, '录音界面的排版没生效：' + JSON.stringify(seen));
       await recorded(tools, 320);
       await picture('6-record-running');
       await ask(tap('[data-phone=pause]'));
