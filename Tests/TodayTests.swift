@@ -394,6 +394,17 @@ final class TodayTests: XCTestCase {
         XCTAssertNil(card.count)
     }
 
+    func testBuildLastsNinetyDays() throws {
+        let life = try XCTUnwrap(BuildLife("2026-12-23T02:00:00Z"))
+        XCTAssertEqual(life.line(Self.morning), "这一版能用到 2027-03-23，到期前会自动换成新的。")
+        XCTAssertFalse(life.isEnding(Self.morning + 76 * 86_400))
+        XCTAssertEqual(life.line(Self.morning + 77 * 86_400), "这一版还能用 13 天。去 TestFlight 里点“更新”。")
+        XCTAssertEqual(life.daysLeft(Self.morning + 200 * 86_400), 0)
+        XCTAssertEqual(life.reminder(Beijing.calendar), Self.morning + 76 * 86_400)
+        XCTAssertNil(BuildLife(""))
+        XCTAssertNil(BuildLife("昨天"))
+    }
+
     func testWords() {
         XCTAssertEqual([59, 754, 3912].map(FocusSession.clock), ["0:59", "12:34", "1:05:12"])
         XCTAssertEqual([0, 2760, 3900].map(FocusSession.words), ["0 分钟", "46 分钟", "1 小时 5 分"])

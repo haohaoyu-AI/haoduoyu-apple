@@ -33,6 +33,7 @@ final class PhoneApp {
     let shell = WebShell()
     private var recording: RecordingBridge?
     private let today = TodaySurface.shared
+    private let life = BuildLife(Bundle.main.infoDictionary?["HDYBuildTime"] as? String ?? "")
     private var opened = false
     /// 网页至少完整打开过一次。在那之前读不到登录，不等于没登录。
     private var loaded = false
@@ -51,13 +52,14 @@ final class PhoneApp {
             web.configuration.userContentController.add(bridge, name: "haoduoyu")
             shell.scripts = [PageScript.load("app", ["VERSION": version, "BUILT": built]), PageScript.load("recorder")]
             shell.cards = [
-                PageCard(slot: "about", id: "version", title: "iPhone 版", rows: [
-                    .init(kind: "text", id: "now", text: "\(version)（\(info["CFBundleVersion"] as? String ?? "")）" + (built.isEmpty ? "" : " · \(built)"))]),
+                PageCard(slot: "about", id: "version", title: "应用更新", rows: [.init(kind: "text", id: "now", text: "当前版本 \(version)（\(info["CFBundleVersion"] as? String ?? "")）")]
+                    + (life.map { [.init(kind: "hint", id: "until", text: $0.line(.now)), .init(kind: "button", id: "testflight", text: "打开 TestFlight")] } ?? [])),
                 PageCard(slot: "todo", id: "widgets", title: "小组件和锁屏", rows: [
                     .init(kind: "hint", id: "how", text: "桌面：按住空白处，点左上角“编辑”，再点“添加小组件”，搜“好多鱼”。锁屏：按住锁定屏幕，点“自定”，再点“添加小组件”。")]),
             ]
             recording = bridge
         }
+        shell.cardTapped = { [weak self] _, row in if row == "testflight" { self?.openTestFlight() } }
         shell.microphoneDenied = { [weak self] in if AVAudioApplication.shared.recordPermission == .denied { self?.recording?.askForMicrophone() } }
         shell.loaded = { [weak self] in
             self?.loaded = true
@@ -76,6 +78,28 @@ final class PhoneApp {
         }
         recording?.appear()
         Task { await today.refresh() }
+        warnBeforeTheEnd()
+    }
+
+    // MARK: 这一版还能用多久
+
+    /// 到期打不开时，还没传完的录音也拿不出来，所以要早说。通知留给一直没打开 App 的情形；打开了就当面说，一天最多一次，录音时不说。
+    private func warnBeforeTheEnd() {
+        guard let life else { return }
+        Reminders().beforeTheEnd(life.reminder())
+        let today = Beijing.day(.now), key = "warned-expiry"
+        guard life.isEnding(.now), !shell.microphoneTaken(), UserDefaults.standard.string(forKey: key) != today else { return }
+        UserDefaults.standard.set(today, forKey: key)
+        Task {
+            let words = "这一版还能用 \(life.daysLeft(.now)) 天，到期后就打不开了。去 TestFlight 里点“更新”，待办、登录和没传完的录音都还在。"
+            if await shell.ask(words, field: nil, yes: "打开 TestFlight") != nil { openTestFlight() }
+        }
+    }
+
+    private func openTestFlight() {
+        UIApplication.shared.open(URL(string: "itms-beta://")!) { opened in
+            if !opened { UIApplication.shared.open(URL(string: "https://testflight.apple.com/")!) }
+        }
     }
 
     func leave() {

@@ -29,6 +29,12 @@ final class Reminders {
 
     func cancel() { remove(Self.ids + [Self.guardID, Self.silentID]) }
 
+    /// TestFlight 的一版快到期时提醒一次。每次打开都重新排，换了新版日子就跟着往后挪。
+    func beforeTheEnd(_ date: Date?) {
+        guard let wait = date?.timeIntervalSinceNow, wait > 0 else { return }
+        send("app-expiry", "好多鱼这一版快到期了", "打开好多鱼看一眼。要是还提醒，就去 TestFlight 里点“更新”。", after: wait)
+    }
+
     private func remove(_ ids: [String]) {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: ids)

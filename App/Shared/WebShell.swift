@@ -36,6 +36,8 @@ final class WebShell: NSObject {
     /// 排在 shell.js 后面的脚本。
     @ObservationIgnored var scripts: [WKUserScript] = [] { didSet { install() } }
     @ObservationIgnored var cards: [PageCard] = [] { didSet { install() } }
+    /// 点了我们卡片上的按钮：哪张卡、哪一行。
+    @ObservationIgnored var cardTapped: (String, String) -> Void = { _, _ in }
     /// 正等着人回答的弹框。
     @ObservationIgnored var question: Question?
     /// 每个下载存到哪里。
@@ -239,6 +241,7 @@ final class WebShell: NSObject {
             // 网页到了，它的脚本或样式没到，等于没打开。
             if view == "waiting" { fail(online ? .site : .offline, fields["part"] as? String == "script" ? "app.js" : "样式") }
         case "mic-denied": microphoneDenied()
+        case "card": cardTapped(fields["card"] as? String ?? "", fields["row"] as? String ?? "")
         case "downloads": downloadsQueued(left: fields["left"] as? Int ?? 0, done: fields["done"] as? Int ?? 0)
         case "haptic":
             #if os(iOS)

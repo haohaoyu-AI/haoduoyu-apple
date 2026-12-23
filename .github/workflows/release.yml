@@ -1,0 +1,193 @@
+name: 发布到 TestFlight
+
+# 三种情况，由 plan.sh 决定：
+# · 点 Run workflow：打包，等主人点同意，再签名上传。
+# · 每周自动看一次：手机上那一版满 35 天了，就用同一份代码重新打包上传，不用点。TestFlight 的版本满 90 天就打不开了。
+# · 还没有苹果开发者账号（.github/apple-team 里是十个 0）：只试打包，不上传。
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 19 * * 1' # 北京时间每周二 3:23
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: 看看要做什么
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      ref: ${{ steps.plan.outputs.ref }}
+      team: ${{ steps.plan.outputs.team }}
+      version: ${{ steps.plan.outputs.version }}
+      build: ${{ steps.plan.outputs.build }}
+      notes: ${{ steps.plan.outputs.notes }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          # 这个文件改名或重建，编号会从 1 重新数，苹果就不收了。
+          BUILD: ${{ github.run_number }}.${{ github.run_attempt }}
+        run: bash .github/scripts/plan.sh
+      # 环境不存在时，GitHub 会自动建一个什么保护都没有的，“等主人同意”就成了摆设。所以发布前先核对。
+      - if: steps.plan.outputs.mode == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rules() { gh api "repos/$GITHUB_REPOSITORY/environments/$1" --jq '[.protection_rules[].type] | join(" ")' || true; }
+          [[ $(rules release-approval) = *required_reviewers* ]] || { echo '::error::release-approval 环境还没有设“Required reviewers”'; exit 1; }
+          [[ $(rules testflight) = *branch_policy* ]] || { echo '::error::testflight 环境还没有限定只给 main 用'; exit 1; }
+
+  # 这里要装第三方工具、要跑仓库里的代码，所以一把钥匙也不给它。
+  archive:
+    name: 打包
+    needs: plan
+    if: needs.plan.outputs.mode != 'nothing'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    outputs:
+      sha: ${{ steps.pack.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.plan.outputs.ref }}
+          persist-credentials: false
+      - name: 生成 Xcode 工程
+        run: |
+          # 这一版哪天从云端机器上撤掉了，就用默认的那个。自动续期不能因为这个停。
+          [ ! -d /Applications/Xcode_27.2.app ] || export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
+          echo "DEVELOPER_DIR=${DEVELOPER_DIR:-$(xcode-select -p)}" >> "$GITHUB_ENV"
+          xcodebuild -version
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet xcodegen
+          xcodegen generate
+      - name: 打包，检查苹果会拒收的地方
+        env:
+          TEAM: ${{ needs.plan.outputs.team }}
+          BUILD: ${{ needs.plan.outputs.build }}
+        run: bash .github/scripts/archive.sh Haoduoyu.xcarchive
+      - id: pack
+        run: |
+          tar -czf archive.tar.gz Haoduoyu.xcarchive
+          echo "sha=$(shasum -a 256 archive.tar.gz | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      # 等主人同意最多能等 30 天，所以留得比这久一点。里面没有正式签名，也没有主人的名字。
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: archive
+          path: archive.tar.gz
+          retention-days: 35
+          compression-level: 0
+          overwrite: true
+
+  approve:
+    name: 等主人同意
+    needs:
+      - plan
+      - archive
+    if: needs.plan.outputs.mode == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release-approval
+    steps:
+      - run: echo '主人已同意发布'
+
+  ship:
+    name: 签名并上传
+    needs:
+      - plan
+      - archive
+      - approve
+    if: ${{ !cancelled() && needs.archive.result == 'success' && (needs.approve.result == 'success' || needs.plan.outputs.mode == 'renew') }}
+    runs-on: xcode-27
+    timeout-minutes: 90
+    environment: testflight
+    # 同一时间只传一个。正在传的不取消：传到一半停掉，说不清苹果收没收到。
+    concurrency:
+      group: testflight
+      cancel-in-progress: false
+    outputs:
+      expires: ${{ steps.ship.outputs.expires }}
+      certificate: ${{ steps.ship.outputs.certificate }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: archive
+      - name: 签名，上传，等苹果处理完
+        id: ship
+        env:
+          RELEASE_KIT: ${{ secrets.RELEASE_KIT }}
+          SHA: ${{ needs.archive.outputs.sha }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          BUILD: ${{ needs.plan.outputs.build }}
+          NOTES: ${{ needs.plan.outputs.notes }}
+        run: |
+          [ -n "$RELEASE_KIT" ] || { echo '::error::testflight 环境里还没有 RELEASE_KIT'; exit 1; }
+          echo "$SHA  archive.tar.gz" | shasum -a 256 -c -
+          tar -xzf archive.tar.gz
+          [ ! -d /Applications/Xcode_27.2.app ] || export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
+          bash .github/scripts/ship.sh Haoduoyu.xcarchive
+
+  # 记到 main 上：plan.sh 靠它算该不该续期。公开仓库的主分支 60 天没有提交，GitHub 会停掉定时任务。
+  record:
+    name: 记下这一次
+    needs:
+      - plan
+      - ship
+    if: ${{ !cancelled() && needs.ship.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: main
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          BUILD: ${{ needs.plan.outputs.build }}
+          REF: ${{ needs.plan.outputs.ref }}
+          EXPIRES: ${{ needs.ship.outputs.expires }}
+          CERTIFICATE: ${{ needs.ship.outputs.certificate }}
+        run: |
+          printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$VERSION" "$BUILD" "$REF" "$EXPIRES" >> .github/shipped.tsv
+          git config user.name CI
+          git config user.email ci@users.noreply.github.com
+          git add .github/shipped.tsv
+          git commit -q -m "release: 记录 $VERSION（$BUILD）"
+          git push -q origin HEAD:main || { git pull -q --rebase origin main; git push -q origin HEAD:main; }
+          echo "已上传 $VERSION（$BUILD）。手机上的 TestFlight 会自动更新。这一版 $EXPIRES 到期，到期前会自动续。" >> "$GITHUB_STEP_SUMMARY"
+          if [ $((($(date -d "$CERTIFICATE" +%s) - $(date +%s)) / 86400)) -lt 60 ]; then
+            bash .github/scripts/remind.sh "发布证书 $CERTIFICATE 到期，要换一次" '请让助手带你重新运行 prepare-signing，再把新的那行文字贴进 GitHub。'
+          fi
+
+  alarm:
+    name: 续期没成就提醒主人
+    needs:
+      - plan
+      - record
+    if: ${{ always() && needs.plan.outputs.mode == 'renew' && needs.record.result != 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/remind.sh '手机上的好多鱼该续期了，这次没成' "把这个链接发给助手：$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID 。下周会自动再试一次。"
