@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+  <key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
   <key>CFBundleDisplayName</key><string>好多鱼</string>
   <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
   <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
@@ -17,6 +17,30 @@
   <array><string>audio</string><string>processing</string></array>
   <key>BGTaskSchedulerPermittedIdentifiers</key>
   <array><string>xyz.haoduoyu.apple.upload</string><string>xyz.haoduoyu.apple.later</string></array>
+  <key>NSSupportsLiveActivities</key><true/>
+  <key>UIApplicationShortcutItems</key>
+  <array>
+    <dict>
+      <key>UIApplicationShortcutItemType</key><string>record</string>
+      <key>UIApplicationShortcutItemTitle</key><string>录音</string>
+      <key>UIApplicationShortcutItemIconSymbolName</key><string>mic.fill</string>
+    </dict>
+    <dict>
+      <key>UIApplicationShortcutItemType</key><string>add</string>
+      <key>UIApplicationShortcutItemTitle</key><string>记待办</string>
+      <key>UIApplicationShortcutItemIconSymbolName</key><string>plus.circle</string>
+    </dict>
+    <dict>
+      <key>UIApplicationShortcutItemType</key><string>notes</string>
+      <key>UIApplicationShortcutItemTitle</key><string>碎碎念</string>
+      <key>UIApplicationShortcutItemIconSymbolName</key><string>square.and.pencil</string>
+    </dict>
+    <dict>
+      <key>UIApplicationShortcutItemType</key><string>focus</string>
+      <key>UIApplicationShortcutItemTitle</key><string>专注</string>
+      <key>UIApplicationShortcutItemIconSymbolName</key><string>timer</string>
+    </dict>
+  </array>
   <key>HDYBuildTime</key><string>$(HDY_BUILD_TIME)</string>
   <key>ITSAppUsesNonExemptEncryption</key><false/>
   <key>UILaunchScreen</key><dict/>

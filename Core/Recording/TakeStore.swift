@@ -102,16 +102,10 @@ final class TakeStore: @unchecked Sendable {
                 throw Problem(text: "请先结束正在录的录音")
             }
             try FileManager.default.createDirectory(at: folder(id), withIntermediateDirectories: false)
-            try save(Take(id: id, owner: ownerNow, title: title, startedAt: Int(now.timeIntervalSince1970 * 1000), businessDay: Self.beijingDay(now)))
+            try save(Take(id: id, owner: ownerNow, title: title, startedAt: Int(now.timeIntervalSince1970 * 1000), businessDay: Beijing.day(now)))
         }
     }
 
-    static func beijingDay(_ date: Date) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 8 * 3600)!
-        let day = calendar.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", day.year!, day.month!, day.day!)
-    }
 
     /// 录完才能选种类。先记下选择，再去碰网络。
     func choose(_ id: String, _ mode: Take.Mode) throws -> Bool {

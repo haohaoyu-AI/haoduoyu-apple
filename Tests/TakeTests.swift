@@ -219,8 +219,8 @@ final class TakeTests: FolderTestCase {
     }
 
     func testBeijingDayIgnoresTheTimeZoneOfThePhone() {
-        XCTAssertEqual(TakeStore.beijingDay(Date(timeIntervalSince1970: 1_798_041_599)), "2026-12-23")
-        XCTAssertEqual(TakeStore.beijingDay(Date(timeIntervalSince1970: 1_798_041_600)), "2026-12-24")
+        XCTAssertEqual(Beijing.day(Date(timeIntervalSince1970: 1_798_041_599)), "2026-12-23")
+        XCTAssertEqual(Beijing.day(Date(timeIntervalSince1970: 1_798_041_600)), "2026-12-24")
     }
 
     func testStrangeIdentifiersNeverReachTheDisk() throws {

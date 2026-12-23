@@ -16,6 +16,10 @@ final class WebShell: NSObject {
     @ObservationIgnored private(set) var problem = ""
     @ObservationIgnored let web: WKWebView
     @ObservationIgnored var downloads: [ObjectIdentifier: URL] = [:]
+    /// 网页打开好了。每次整页打开都会叫一次。
+    @ObservationIgnored var loaded: () -> Void = {}
+    /// 第一次打开哪一页。
+    @ObservationIgnored private var first = Site.home
 
     override init() {
         let configuration = WKWebViewConfiguration()
@@ -36,7 +40,18 @@ final class WebShell: NSObject {
     /// 打开网站，或者重新打开。要接的东西都接好以后再叫它。
     func open() {
         phase = .loading
-        web.load(URLRequest(url: Site.home))
+        web.load(URLRequest(url: first))
+    }
+
+    /// 换到某一页。能点网页自己的按钮就点，不整页重来：没存的字、看到哪里了，都还在。
+    func show(_ page: String) {
+        guard phase == .ready else {
+            first = Site.page(page)
+            if web.url != nil { open() }
+            return
+        }
+        let button = page == "focus" ? "[data-action=\"focus-open\"]" : ".mobile-nav [data-nav=\"\(page)\"]"
+        web.evaluateJavaScript("(() => { const button = document.querySelector('\(button)'); if (button) button.click(); else location.assign('/?page=\(page)'); })()")
     }
 
     func openOutside(_ url: URL) {
@@ -86,7 +101,11 @@ extension WebShell: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { phase = .ready }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        phase = .ready
+        first = Site.home
+        loaded()
+    }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
         // 已经有页面在用时，某次跳转没成功，原来的页面还在，不盖住它。

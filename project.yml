@@ -16,16 +16,35 @@ targets:
   Haoduoyu-iOS:
     type: application
     platform: iOS
-    sources: [Core, App/Shared, App/iOS]
+    sources: [Core, App/Shared, App/iOS, App/Today]
+    dependencies: [target: HaoduoyuWidgets]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: xyz.haoduoyu.apple
         PRODUCT_NAME: Haoduoyu
         TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_ENTITLEMENTS: App/Config/iOS.entitlements
         "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
       configs:
         Debug: {INFOPLIST_FILE: App/Config/iOS-Debug.plist}
         Release: {INFOPLIST_FILE: App/Config/iOS.plist}
+  # 桌面和锁屏小组件，以及锁屏上的计时。它是单独的小程序，装在 App 里面。
+  HaoduoyuWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Core/Site, Core/Today, App/Today, App/Widgets, App/Shared/Site.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: xyz.haoduoyu.apple.widgets
+        PRODUCT_NAME: HaoduoyuWidgets
+        INFOPLIST_FILE: App/Config/Widgets.plist
+        CODE_SIGN_ENTITLEMENTS: App/Config/Widgets.entitlements
+        TARGETED_DEVICE_FAMILY: "1"
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        SKIP_INSTALL: "YES"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WIDGET_EXTENSION"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
+        "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
   Haoduoyu-macOS:
     type: application
     platform: macOS

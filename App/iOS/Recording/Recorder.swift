@@ -21,11 +21,14 @@ final class Recorder {
     private var writer: TakeWriter?
     private var finishing = false
     private var watch: Task<Void, Never>?
+    private let badge = RecordingBadge()
 
     init(store: TakeStore, source: any SoundSource, reminders: Reminders) {
         self.store = store
         self.source = source
         self.reminders = reminders
+        // 上次没来得及收走的锁屏计时。
+        badge.show(nil)
         source.onLoss = { [weak self] in self?.lost($0) }
         source.onReturn = { [weak self] in self?.returned() }
     }
@@ -94,14 +97,21 @@ final class Recorder {
         alarm = ""
         reminders.cancel()
         keepWatch(writer)
+        showBadge()
         changed()
+    }
+
+    private func showBadge() {
+        guard let id = liveID, let take = store.read(id) else { return badge.show(nil) }
+        badge.show(RecordingBadge.Face(id: id, state: RecordingActivity.ContentState(
+            recording: isRecording, elapsed: elapsed(take) / 1000, asOf: .now, note: isRecording ? "" : alarm)))
     }
 
     /// 声音断了没人说：5 秒没有新声音就重新接一次，再过 5 秒还没有，就当麦克风没了。
     private func keepWatch(_ writer: TakeWriter) {
         watch?.cancel()
         watch = Task { [weak self] in
-            var last = -1, quiet = 0
+            var last = -1, quiet = 0, ticks = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self, self.writer === writer, !Task.isCancelled else { return }
@@ -110,6 +120,8 @@ final class Recorder {
                 last = now
                 if quiet == 5 { try? source.reconnect() }
                 if quiet >= 10 { return lost(Microphone.unplugged) }
+                ticks += 1
+                if ticks % 60 == 0 { showBadge() }
             }
         }
     }
@@ -140,6 +152,7 @@ final class Recorder {
         if case .problem(let reason) = ending { alarm = "录音已暂停。" + reason }
         let tip = alarm.isEmpty ? Self.resting : alarm
         _ = try? store.update(id) { $0.tip = tip }
+        showBadge()
         if !alarm.isEmpty { reminders.interrupted() }
     }
 
@@ -156,6 +169,7 @@ final class Recorder {
         finishing = false
         alarm = ""
         reminders.cancel()
+        badge.show(nil)
         changed()
     }
 }

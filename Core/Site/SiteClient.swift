@@ -33,15 +33,18 @@ struct SiteClient: Sendable {
 
     let origin: String
     let send: Send
+    /// 最多等几秒。传录音要久一点，小组件只有几秒钟可用。
+    let patience: TimeInterval
 
-    init(origin: String, send: @escaping Send = SiteClient.network) {
+    init(origin: String, patience: TimeInterval = 120, send: @escaping Send = SiteClient.network) {
         self.origin = origin.hasSuffix("/") ? String(origin.dropLast()) : origin
+        self.patience = patience
         self.send = send
     }
 
     func call(_ method: String, _ path: String, pass: Pass, json: [String: any Sendable]? = nil, file: URL? = nil,
               headers: [String: String] = [:]) async throws -> Reply {
-        var request = URLRequest(url: URL(string: origin + "/api/v1" + path)!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 120)
+        var request = URLRequest(url: URL(string: origin + "/api/v1" + path)!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: patience)
         request.httpMethod = method
         request.httpShouldHandleCookies = false
         request.setValue(origin, forHTTPHeaderField: "Origin")

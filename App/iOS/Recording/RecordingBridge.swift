@@ -11,8 +11,9 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
     private let recorder: Recorder
     private let reminders: Reminders
     private let uploads: Uploads
-    /// 登录没了、待办变了，小组件也要知道。
+    /// 登录没了、刚登录、待办变了，小组件也要知道。
     var signedOut: () -> Void = {}
+    var signedIn: () -> Void = {}
     var todosChanged: () -> Void = {}
 
     // 网页这次绑定的是谁。三样齐全才算数。
@@ -48,8 +49,11 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
         switch command.text("type") {
         case "lecture": command.text("action") == "bind" ? bind(command) : run(command)
         case "page":
-            if command.text("login") == "lost" { signOut() }
-            if command.text("todos") == "changed" || command.text("login") == "check" { todosChanged() }
+            switch command.text("login") {
+            case "lost": signOut()
+            case "check": signedIn()
+            default: if command.text("todos") == "changed" { todosChanged() }
+            }
         default: break
         }
     }
@@ -217,6 +221,18 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
         view.player = AVQueuePlayer(items: take.parts.indices.map { AVPlayerItem(url: store.audio(id, $0 + 1)) })
         player = view
         host.present(view, animated: true) { view.player?.play() }
+    }
+
+    /// 从图标、控制中心或快捷指令点“录音”。等网页核对好是谁再录，最多等 20 秒。
+    func startFromOutside() {
+        Task {
+            for _ in 0..<100 where !bound { try? await Task.sleep(for: .milliseconds(200)) }
+            guard bound else { return await shell.tell("录音还没准备好。先登录好多鱼，再点一次录音。") }
+            if recorder.liveID == nil, store.current == nil { begin(UUID().uuidString.lowercased(), fresh: true, title: "") } else {
+                showRecorder = true
+                report()
+            }
+        }
     }
 
     // MARK: 告诉网页现在怎样

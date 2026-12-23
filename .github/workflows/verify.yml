@@ -60,6 +60,7 @@ jobs:
       DEBUG_APP: ${{ matrix.mode == 'ios' && 'build/Build/Products/Debug-iphonesimulator/Haoduoyu.app' || 'build/Build/Products/Debug/Haoduoyu.app' }}
       RELEASE_FOR: ${{ matrix.mode == 'ios' && 'generic/platform=iOS' || 'generic/platform=macOS' }}
       RELEASE_SIGNING: ${{ matrix.mode == 'ios' && 'CODE_SIGNING_ALLOWED=NO' || 'CODE_SIGN_IDENTITY=-' }}
+      WIDGETS: ${{ matrix.mode == 'ios' && 'yes' || '' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -99,11 +100,20 @@ jobs:
           binary=$(find "$app" -type f -name Haoduoyu | head -1)
           plist=$(find "$app" -maxdepth 2 -name Info.plist | head -1)
           strings -a "$binary" > release-strings.txt
+          widgets="$app/PlugIns/HaoduoyuWidgets.appex"
+          if [ -n "$WIDGETS" ]; then
+            strings -a "$widgets/HaoduoyuWidgets" > widget-strings.txt
+            grep -q 'https://haoduoyu.xyz/' widget-strings.txt
+            cat widget-strings.txt >> release-strings.txt
+            test "$(plutil -extract NSExtension.NSExtensionPointIdentifier raw -o - "$widgets/Info.plist")" = com.apple.widgetkit-extension
+            test "$(plutil -extract CFBundleVersion raw -o - "$widgets/Info.plist")" = "$(plutil -extract CFBundleVersion raw -o - "$plist")"
+            test -d "$app/Metadata.appintents" -a -d "$widgets/Metadata.appintents"
+          fi
           strings -a "$(find "$DEBUG_APP" -type f -name Haoduoyu | head -1)" > debug-strings.txt
           # 同样的查法在测试版里必须查得到，不然这项检查就是摆设。
           grep -q HDY_TEST_SITE_ORIGIN debug-strings.txt
           grep -q 'https://haoduoyu.xyz/' release-strings.txt
-          if grep -E 'HDY_|127\.0\.0\.1' release-strings.txt; then echo '正式版里混进了测试入口'; exit 1; fi
+          if grep -E 'HDY_|127\.0\.0\.1|debug-site-origin' release-strings.txt; then echo '正式版里混进了测试入口'; exit 1; fi
           test "$(plutil -extract WKAppBoundDomains json -o - "$plist")" = '["haoduoyu.xyz"]'
           if plutil -extract NSAppTransportSecurity json -o - "$plist"; then echo '正式版不该放开 http'; exit 1; fi
       # 模拟器一开机就会长时间占满机器，还会拖住编译（actions/runner-images#15553），所以全部编译完才开。

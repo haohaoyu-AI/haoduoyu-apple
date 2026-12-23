@@ -52,14 +52,19 @@ extension WebShell: WKUIDelegate {
     func tell(_ message: String) async { _ = await ask(message, onlyOne: true) }
 
     /// 点“取消”回答 nil。field 不是 nil 时带一个输入框，回答里面的字。
-    private func ask(_ message: String, field: String? = nil, onlyOne: Bool = false) async -> String? {
+    func ask(_ message: String, field: String? = nil, hint: String = "", yes: String = "好", onlyOne: Bool = false) async -> String? {
         #if os(iOS)
         guard let host = topController else { return nil }
         return await withCheckedContinuation { answer in
             let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-            if let field { alert.addTextField { $0.text = field } }
+            if let field {
+                alert.addTextField {
+                    $0.text = field
+                    $0.placeholder = hint
+                }
+            }
             if !onlyOne { alert.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in answer.resume(returning: nil) }) }
-            alert.addAction(UIAlertAction(title: "好", style: .default) { [weak alert] _ in
+            alert.addAction(UIAlertAction(title: yes, style: .default) { [weak alert] _ in
                 answer.resume(returning: alert?.textFields?.first?.text ?? "")
             })
             host.present(alert, animated: true)
@@ -68,9 +73,10 @@ extension WebShell: WKUIDelegate {
         guard let window = web.window else { return nil }
         let alert = NSAlert()
         alert.messageText = message
-        alert.addButton(withTitle: "好")
+        alert.addButton(withTitle: yes)
         if !onlyOne { alert.addButton(withTitle: "取消") }
         let input = NSTextField(string: field ?? "")
+        input.placeholderString = hint
         if field != nil {
             input.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
             alert.accessoryView = input

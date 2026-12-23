@@ -6,17 +6,31 @@ enum Site {
     static let origin: URL = {
         #if DEBUG
         // 这个名字要长过 15 个字节：更短的字符串在正式版里会编进指令，云端检查用 strings 搜不到。
-        if let value = ProcessInfo.processInfo.environment["HDY_TEST_SITE_ORIGIN"],
-           let url = URL(string: value), let host = url.host(), host == "127.0.0.1" || host.hasSuffix(".test") {
-            return url
-        }
+        let told = ProcessInfo.processInfo.environment["HDY_TEST_SITE_ORIGIN"]
+        #if os(iOS)
+        // 小组件单独运行，拿不到测试脚本给 App 的地址，由 App 写在共用文件夹里。
+        let note = shared?.appending(path: "debug-site-origin")
+        if let told, let note { try? told.write(to: note, atomically: true, encoding: .utf8) }
+        let value = told ?? note.flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+        #else
+        let value = told
+        #endif
+        if let value, let url = URL(string: value), let host = url.host(), host == "127.0.0.1" || host.hasSuffix(".test") { return url }
         return URL(string: "http://127.0.0.1:9/")!
         #else
         return URL(string: "https://haoduoyu.xyz/")!
         #endif
     }()
 
-    static var home: URL { origin.appending(queryItems: [URLQueryItem(name: "page", value: "todos")]) }
+    #if os(iOS)
+    static let group = "group.xyz.haoduoyu.apple"
+    /// App 和小组件共用的文件夹。签名没配好时是空的。
+    static var shared: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) }
+    #endif
+
+    static var home: URL { page("todos") }
+
+    static func page(_ name: String) -> URL { origin.appending(queryItems: [URLQueryItem(name: "page", value: name)]) }
 
     static func owns(_ url: URL) -> Bool {
         url.scheme == origin.scheme && url.host() == origin.host() && url.port == origin.port
