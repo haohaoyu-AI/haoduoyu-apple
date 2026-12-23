@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # 只有“加密截图”那一步拿得到令牌，用来存加密后的截图
+  contents: write # 只有“交回结果”那一步拿得到令牌，用来存日志和加密后的截图
 
 concurrency:
   group: verify-${{ github.ref }}
@@ -26,8 +26,14 @@ jobs:
           xcodegen generate
       - name: 单元测试
         run: |
+          set -o pipefail
           xcodebuild test -quiet -project Haoduoyu.xcodeproj -scheme CoreTests \
-            -destination "platform=macOS,arch=arm64" -derivedDataPath tests
+            -destination "platform=macOS,arch=arm64" -derivedDataPath tests 2>&1 | tee tests.log
+      - name: 交回结果
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/report.sh core ${{ job.status }}
 
   shell:
     needs: core
@@ -74,13 +80,14 @@ jobs:
       - name: 编译测试版
         id: debug
         run: |
+          set -o pipefail
           xcodebuild build -quiet -project Haoduoyu.xcodeproj -scheme "$SCHEME" -configuration Debug \
-            -destination "$DEBUG_FOR" -derivedDataPath build ARCHS=arm64
+            -destination "$DEBUG_FOR" -derivedDataPath build ARCHS=arm64 2>&1 | tee debug-build.log
       - name: 编译正式版，确认不带测试入口
         run: |
           set -euo pipefail
           xcodebuild build -quiet -project Haoduoyu.xcodeproj -scheme "$SCHEME" -configuration Release \
-            -destination "$RELEASE_FOR" -derivedDataPath release ARCHS=arm64 "$RELEASE_SIGNING"
+            -destination "$RELEASE_FOR" -derivedDataPath release ARCHS=arm64 "$RELEASE_SIGNING" 2>&1 | tee release-build.log
           app=$(find release/Build/Products -maxdepth 2 -name Haoduoyu.app)
           binary=$(find "$app" -type f -name Haoduoyu | head -1)
           plist=$(find "$app" -maxdepth 2 -name Info.plist | head -1)
@@ -99,18 +106,20 @@ jobs:
       - name: 登录、重开、断网重开
         if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
         timeout-minutes: 60
-        run: node .github/scripts/check.mjs ${{ matrix.mode }} "$DEBUG_APP"
+        run: |
+          set -o pipefail
+          node .github/scripts/check.mjs ${{ matrix.mode }} "$DEBUG_APP" 2>&1 | tee check.log
       # 不关的话，后面几步可能被它拖到整个任务超时，结果就丢了。
       - name: 关掉模拟器
         if: ${{ !cancelled() && matrix.mode == 'ios' }}
         continue-on-error: true
         timeout-minutes: 3
         run: xcrun simctl shutdown all
-      - name: 加密截图
+      - name: 加密截图，交回结果
         if: ${{ !cancelled() }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/seal-screenshots.sh ${{ matrix.id }}
+        run: bash .github/scripts/report.sh ${{ matrix.id }} ${{ job.status }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
