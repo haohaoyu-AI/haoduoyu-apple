@@ -1,13 +1,14 @@
-// 在云端 Mac 上打开测试版外壳，走一遍：没网、登录、关掉重开、断网重开、恢复联网。
+// 在云端 Mac 上打开测试版外壳，走一遍：没网、登录、关掉重开、断网重开、恢复联网。iPhone 上再走一遍录音。
 // 用法：node check.mjs ios <App 路径>，或 node check.mjs macos <App 路径>
 import {execFile, spawn} from 'node:child_process';
-import {appendFile, mkdir, readFile, writeFile} from 'node:fs/promises';
+import {appendFile, mkdir, readdir, readFile, rename, writeFile} from 'node:fs/promises';
 import {connect} from 'node:net';
 import {loadavg} from 'node:os';
 import {join, resolve} from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {promisify} from 'node:util';
 import {startFixture} from './fixture.mjs';
+import {recordingStages} from './record.mjs';
 
 const BUNDLE = 'xyz.haoduoyu.apple', PORT = 8797;
 const [mode, app] = process.argv.slice(2);
@@ -52,12 +53,30 @@ function phoneDriver({udid, label}, shots) {
       await calm();
       await simctl('keychain', udid, 'add-root-cert', resolve('certs/ca.pem'));
       await simctl('install', udid, app);
+      await simctl('privacy', udid, 'grant', 'microphone', BUNDLE);
       data = await simctl('get_app_container', udid, BUNDLE, 'data');
     },
     // 上一次没关成时，不带 --terminate-running-process 只会把旧的那个 App 调到前面，不会重开。
-    launch: env => run('xcrun', ['simctl', 'launch', '--terminate-running-process', udid, BUNDLE], {...limit(15), env: {...process.env,
-      ...Object.fromEntries(Object.entries(env).map(([key, value]) => ['SIMCTL_CHILD_' + key, value]))}}),
+    // 后面那个参数让 App 当作已经问过“允许通知”：模拟器里没人点那个系统弹框。
+    launch: env => run('xcrun', ['simctl', 'launch', '--terminate-running-process', udid, BUNDLE, '-asked-notices', 'YES'],
+      {...limit(15), env: {...process.env, ...Object.fromEntries(Object.entries(env).map(([key, value]) => ['SIMCTL_CHILD_' + key, String(value)]))}}),
     read: async name => JSON.parse(await readFile(join(data, 'Documents/probe', name + '.json'), 'utf8')),
+    async write(name, value) {
+      const target = join(data, 'Documents/probe', name + '.json');
+      await writeFile(target + '.tmp', JSON.stringify(value));
+      await rename(target + '.tmp', target);
+    },
+    /** 手机里现在存着的录音，新的在前。 */
+    async takes() {
+      const home = join(data, 'Library/Application Support/Recordings');
+      const names = (await readdir(home)).filter(name => /^[0-9a-f-]{36}$/.test(name));
+      const rows = await Promise.all(names.map(name => readFile(join(home, name, 'state.json'), 'utf8').then(JSON.parse)));
+      return rows.sort((a, b) => b.startedAt - a.startedAt);
+    },
+    recording: (id, name) => join(data, 'Library/Application Support/Recordings', id, name),
+    owner: () => readFile(join(data, 'Library/Application Support/Recordings/owner'), 'utf8'),
+    leave: () => simctl('launch', udid, 'com.apple.Preferences'),
+    back: () => simctl('launch', udid, BUNDLE),
     picture: name => run('xcrun', ['simctl', 'io', udid, 'screenshot', join(shots, name + '.png')], limit(3)),
     async quit(leaveFirst) {
       // 真人关 App 之前总要先离开它，网页引擎也是在 App 退到后台时把登录凭证写进磁盘的。
@@ -127,8 +146,33 @@ const stages = [
     origin: `https://unlisted.test:${PORT}`,
     // WKErrorDomain 13 是 WKErrorNavigationAppBoundDomain：因为域名没登记被拦下，不是证书或网络问题。
     expect: state => state.phase === 'failed' && state.problem === 'WKErrorDomain 13',
-    also: calls => calls.length === 0 || '没登记的域名也连上了网站'}] : []),
+    also: calls => calls.length === 0 || '没登记的域名也连上了网站'},
+    ...recordingStages.map(stage => ({online: true, settle: 2000, expect: seesTodos, ...stage}))] : []),
 ];
+
+let asked = Date.now();
+/** 在 App 的网页里跑一段脚本，等它的回答。 */
+async function ask(code) {
+  const id = ++asked;
+  await device.write('ask', {id, code});
+  for (const end = Date.now() + 60_000; Date.now() < end; await sleep(200)) {
+    const answer = await device.read('answer').catch(() => null);
+    if (answer?.id !== id) continue;
+    if (answer.error) throw new Error('网页里出错：' + oneLine(answer.error));
+    return answer.value;
+  }
+  throw new Error('网页一分钟没有回答');
+}
+
+/** 反复看，直到看到想要的。 */
+async function until(what, check) {
+  let last;
+  for (const end = Date.now() + patience; Date.now() < end; await sleep(500)) {
+    try { last = await check(); } catch (error) { last = '出错：' + oneLine(error); continue; }
+    if (last) return last;
+  }
+  throw new Error(`没等到“${what}”${typeof last === 'string' ? '，' + last : ''}`);
+}
 
 let device = null, trouble = '';
 const results = [];
@@ -145,11 +189,15 @@ async function walk(stage) {
   const served = () => stage.also?.(site.calls.slice(before)) ?? true;
   try {
     await device.launch({HDY_TEST_SITE_ORIGIN: (stage.origin ?? origin) + '/', HDY_PROBE: stage.name,
+      ...(stage.sound ? {HDY_FAKE_SOUND: stage.sound} : {}),
       ...(stage.signIn ? {HDY_TEST_USER: site.username, HDY_TEST_PASSWORD: site.password} : {})});
   } catch (error) { broken = 'App 没能打开：' + oneLine(error); }
   for (const end = Date.now() + patience; !broken && Date.now() < end; await sleep(500)) {
     await look();
-    if (asExpected() && served() === true) break;
+    if (asExpected() && (stage.act || served() === true)) break;
+  }
+  if (!broken && stage.act && asExpected()) {
+    try { await stage.act({ask, until, device, site, picture: device.picture}); } catch (error) { broken = oneLine(error); }
   }
   if (!broken && asExpected()) {
     // 等登录凭证和离线数据写进磁盘，再看一眼：中途退出、跳回登录框、换成“连不上”的，都不算通过。

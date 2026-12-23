@@ -1,6 +1,6 @@
 // 只在云端测试里用：跑好多鱼网站自己的服务端代码，数据库是临时的假数据，只监听本机。
 // 账号和密码是网站仓库 tests/harness.mjs 里写明的测试假值。这里没有任何请求会发到正式网站。
-import {randomUUID} from 'node:crypto';
+import {createHash, generateKeyPairSync, randomBytes, randomUUID, sign} from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
 import {resolve} from 'node:path';
@@ -17,9 +17,14 @@ export async function startFixture(webDir, origin, certificate) {
   const worker = (await load('dist/server/index.js')).default;
   const app = await fixture(null, {persist: false, origin});
   const owner = (await app.db.prepare('SELECT id FROM matrix_users LIMIT 1').first()).id;
+  const archivist = generateKeyPairSync('ed25519');
   const env = {DB: app.db, SITE_ORIGIN: origin, LOGIN_REQUIRED: '1', PUBLIC_BUSINESS_MODE: '1',
     PUBLIC_BUSINESS_USER_ID: owner, PUBLIC_BUSINESS_ACCOUNT_IDS: '[]', DAILY_NOTES_OWNER_ID: owner, MEMOS_OWNER_ID: owner,
-    RECORDING_LIBRARY: '1', DIARY_PAGE: '1'};
+    RECORDING_LIBRARY: '1', DIARY_PAGE: '1', RECORDING_AUDIO: app.db, RECORDING_AI_HARD_FREE: '1',
+    // 转文字和整理的模型换成固定的回答，不联网。
+    RECORDING_FREE_AI: {run: async model => model.includes('whisper') ? {text: '今天讲供给和需求。'}
+      : {response: JSON.stringify({title: '供给与需求', one_line: '从价格理解供需。', points: ['价格会影响购买意愿。'], outline: [{at: '00:00', text: '供给'}]})}},
+    DIARY_TITLE_ARCHIVE_KEYS: JSON.stringify({archivist: archivist.publicKey.export({type: 'spki', format: 'der'}).subarray(-32).toString('base64')})};
 
   async function send(path, body, cookie) {
     const response = await worker.fetch(new Request(origin + path, {method: 'POST', body: JSON.stringify(body),
@@ -31,6 +36,21 @@ export async function startFixture(webDir, origin, certificate) {
   const cookie = session.headers.getSetCookie()[0].split(';')[0];
   const todos = ['整理本周选题清单', '回复编辑的排期邮件', '下午三点对一下封面'];
   for (const text of todos) await send('/api/v1/todos', {id: randomUUID(), date: beijingDay(Date.now()), text}, cookie);
+
+  /** 用登录后的身份读网站，看它到底收到了什么。 */
+  const read = path => worker.fetch(new Request(origin + '/api/v1' + path, {headers: {Cookie: cookie}}), env);
+
+  /** 替每天搬运录音的程序说一声“原声已经进云盘了”，走的是网站自己的签名接口。 */
+  async function archive(id, segments) {
+    const path = `/api/v1/recording-sync/${id}/archived`, body = Buffer.from(JSON.stringify({segments, drive_path: '好多鱼录音/合成测试'}));
+    const digest = `sha-256=:${createHash('sha256').update(body).digest('base64')}:`, now = Math.floor(Date.now() / 1000);
+    const parameters = `("@method" "@target-uri" "content-digest");created=${now};expires=${now + 60};nonce="${randomBytes(16).toString('base64url')}"`
+      + ';keyid="archivist";alg="ed25519";tag="recording-sync-v1"';
+    const signed = [`"@method": POST`, `"@target-uri": ${origin}${path}`, `"content-digest": ${digest}`, `"@signature-params": ${parameters}`].join('\n');
+    const response = await worker.fetch(new Request(origin + path, {method: 'POST', body, headers: {'Content-Digest': digest,
+      'Signature-Input': 'recording=' + parameters, Signature: `recording=:${sign(null, Buffer.from(signed), archivist.privateKey).toString('base64')}:`}}), env);
+    if (!response.ok) throw new Error(`归档没被接受：${response.status} ${await response.text()}`);
+  }
 
   const calls = [];
   async function handle(incoming, outgoing) {
@@ -61,7 +81,7 @@ export async function startFixture(webDir, origin, certificate) {
 
   let server = null;
   return {
-    username: USERNAME, password: PASSWORD, todos, calls,
+    username: USERNAME, password: PASSWORD, todos, calls, read, archive,
     async online() {
       if (server) return;
       server = certificate ? https.createServer(certificate, handle) : http.createServer(handle);

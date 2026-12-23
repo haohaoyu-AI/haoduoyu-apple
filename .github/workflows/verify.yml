@@ -53,7 +53,7 @@ jobs:
           - {id: ios26, name: iOS 26, mode: ios, runner: macos-26}
           - {id: mac, name: Mac, mode: macos, runner: xcode-27}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       SCHEME: ${{ matrix.mode == 'ios' && 'Haoduoyu-iOS' || 'Haoduoyu-macOS' }}
       DEBUG_FOR: ${{ matrix.mode == 'ios' && 'generic/platform=iOS Simulator' || 'platform=macOS,arch=arm64' }}
@@ -110,9 +110,24 @@ jobs:
       - name: 准备测试域名
         if: ${{ !cancelled() && matrix.mode == 'ios' && steps.debug.outcome == 'success' }}
         run: bash .github/scripts/test-domain.sh
-      - name: 登录、重开、断网重开
+      # 云端机器没有麦克风。装一块虚拟声卡，电脑放什么，模拟器的麦克风就听见什么。装不上就不走那一步，别的照验。
+      - name: 准备虚拟麦克风
+        if: ${{ !cancelled() && matrix.mode == 'ios' && steps.debug.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet blackhole-2ch
+          sudo killall coreaudiod
+          sleep 5
+          SwitchAudioSource -a
+          SwitchAudioSource -t input -s 'BlackHole 2ch'
+          SwitchAudioSource -t output -s 'BlackHole 2ch'
+          sox -n -r 48000 -c 2 "$RUNNER_TEMP/tone.wav" synth 900 sine 440 vol 0.5
+          echo "HDY_LOOPBACK=$RUNNER_TEMP/tone.wav" >> "$GITHUB_ENV"
+      - name: 登录、重开、断网重开、录音
         if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
-        timeout-minutes: 60
+        timeout-minutes: 75
         run: |
           set -o pipefail
           node .github/scripts/check.mjs ${{ matrix.mode }} "$DEBUG_APP" 2>&1 | tee check.log

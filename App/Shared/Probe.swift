@@ -5,7 +5,7 @@ import WebKit
 import AppKit
 #endif
 
-/// 只编进测试版，正式版里没有。云端测试用它在网页里填假账号登录，并把看到的页面状态写进文件。
+/// 只编进测试版，正式版里没有。云端测试用它在网页里填假账号登录、点按钮，并把看到的页面状态写进文件。
 @MainActor
 enum Probe {
     private static let read = """
@@ -48,6 +48,9 @@ enum Probe {
         let start = clock.now
         var submitted = false
         var todosAfter: Int?
+        // 测试脚本把要在网页里做的事写进 ask.json，做完的结果写进 answer.json，靠编号对上。
+        let question = folder.appending(path: "ask.json")
+        var answered = asked(in: question)?.id ?? 0
         while !Task.isCancelled {
             var state: [String: Any] = ["phase": "\(shell.phase)", "problem": shell.problem]
             do {
@@ -71,8 +74,26 @@ enum Probe {
             if let data = try? JSONSerialization.data(withJSONObject: state, options: [.sortedKeys]) {
                 try? data.write(to: folder.appending(path: name + ".json"), options: .atomic)
             }
+            if let ask = asked(in: question), ask.id != answered {
+                answered = ask.id
+                var answer: [String: Any] = ["id": ask.id]
+                do { answer["value"] = try await shell.web.callAsyncJavaScript(ask.code, contentWorld: .page) ?? NSNull() }
+                catch { answer["error"] = String(describing: error) }
+                if let data = try? JSONSerialization.data(withJSONObject: answer) {
+                    try? data.write(to: folder.appending(path: "answer.json"), options: .atomic)
+                }
+            }
             try? await Task.sleep(for: .milliseconds(200))
         }
+    }
+
+    private struct Ask: Decodable {
+        let id: Int
+        let code: String
+    }
+
+    private static func asked(in file: URL) -> Ask? {
+        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Ask.self, from: $0) }
     }
 
     #if os(macOS)

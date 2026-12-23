@@ -159,14 +159,11 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
         guard !asking else { return }
         asking = true
         Task {
-            defer { asking = false }
-            guard await AVAudioApplication.requestRecordPermission() else {
-                await askForMicrophone()
+            let allowed = await AVAudioApplication.requestRecordPermission()
+            asking = false
+            guard allowed else {
+                askForMicrophone()
                 return report()
-            }
-            if !UserDefaults.standard.bool(forKey: "asked-notices") {
-                UserDefaults.standard.set(true, forKey: "asked-notices")
-                await reminders.ask()
             }
             // 等人点“允许”的工夫，可能已经退出登录了。
             guard bound else { return }
@@ -184,7 +181,17 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             } catch { complain(error) }
             report()
+            await askForNotices()
         }
+    }
+
+    /// 第一次录音时问一次能不能发提醒。先录起来再问，不耽误开头几秒。
+    private func askForNotices() async {
+        guard recorder.isRecording, !UserDefaults.standard.bool(forKey: "asked-notices") else { return }
+        UserDefaults.standard.set(true, forKey: "asked-notices")
+        await reminders.ask()
+        noticesAllowed = await reminders.allowed()
+        report()
     }
 
     private func complain(_ error: any Error) {
@@ -192,7 +199,7 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
         Task { await shell.tell(text) }
     }
 
-    private func askForMicrophone() async {
+    private func askForMicrophone() {
         guard let host = shell.topController else { return }
         let alert = UIAlertController(title: "还不能录音", message: "请在“设置”里允许好多鱼使用麦克风。", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "以后再说", style: .cancel))

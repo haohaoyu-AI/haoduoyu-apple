@@ -1,0 +1,173 @@
+// 录音走查。点的是网页上真的按钮。前几步的声音由测试版合成（HDY_FAKE_SOUND 是倍速），最后一步走真的麦克风代码。
+// 网站收到的每一段，都和手机里的原声逐字节比。
+import {execFile, spawn} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {readFile, stat} from 'node:fs/promises';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {promisify} from 'node:util';
+
+const run = promisify(execFile);
+const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+const must = (fine, otherwise) => { if (!fine) throw new Error(otherwise); };
+const tap = selector => `const button = document.querySelector(${JSON.stringify(selector)}); button?.click(); return Boolean(button);`;
+const look = `const bar = document.querySelector('#phone-pause'), read = selector => bar?.querySelector(selector)?.textContent ?? '';
+  return {open: Boolean(bar), seconds: read('strong').split(':').reduce((sum, part) => sum * 60 + Number(part), 0), tip: read('span'),
+    button: read('[data-phone=pause]'), choice: document.querySelector('#phone-choice')?.innerText ?? '', login: Boolean(document.querySelector('#login-form'))};`;
+const command = (action, id) => `window.HaoduoyuVoicePort.postMessage(JSON.stringify({type: 'lecture', action: '${action}', id: '${id}'})); return true;`;
+
+async function start({ask, until}) {
+  // 刚打开时录音授权可能还没核对完，点了会提示稍后再点。没打开录音界面就再点一次，和人的做法一样。
+  await until('录音界面打开', () => ask(`if (!document.querySelector('#phone-pause')) document.querySelector('.nav-record')?.click();
+    await new Promise(done => setTimeout(done, 2000)); return Boolean(document.querySelector('#phone-pause'));`));
+}
+
+const recorded = ({ask, until}, seconds) => until(`录过 ${seconds} 秒`, async () => (await ask(look)).seconds > seconds);
+
+async function finish({ask, until}) {
+  await ask(tap('[data-phone=finish]'));
+  await until('问要存成什么', async () => (await ask(look)).choice.includes('录好了'));
+}
+
+async function choose({ask, until}, mode) {
+  await until('选种类', () => ask(tap(`[data-phone=kind][data-mode=${mode}]`)));
+  await until('点完成', () => ask(`const button = document.querySelector('[data-phone=done]');
+    if (!button || button.disabled) return false; button.click(); return true;`));
+}
+
+/** 网站收齐以后，段数、时长、每一段的内容都要和手机里的一样。 */
+async function arrived({site, until}, take) {
+  const remote = await until('网站收齐', async () => {
+    const {data} = await (await site.read('/recordings/' + take.id)).json();
+    return ['done', 'failed'].includes(data?.status) && data;
+  });
+  must(remote.duration_ms === take.saved, `时长对不上：手机 ${take.saved}，网站 ${remote.duration_ms}`);
+  must(remote.segments.length === take.parts.length, `段数对不上：手机 ${take.parts.length}，网站 ${remote.segments.length}`);
+  for (const [index, part] of take.parts.entries()) {
+    const bytes = Buffer.from(await (await site.read(`/recordings/${take.id}/segments/${index + 1}/audio`)).arrayBuffer());
+    must(sha(bytes) === part.sha, `第 ${index + 1} 段的内容和手机里的不一样`);
+  }
+  return remote;
+}
+
+/** 解开录音，逐个十分之一秒看有没有声音、音高对不对。440 赫兹每十分之一秒过零 88 次。 */
+async function listen(file) {
+  await run('afconvert', ['-f', 'WAVE', '-d', 'LEI16@16000', file, 'heard.wav']);
+  const bytes = await readFile('heard.wav'), data = bytes.indexOf('data') + 8;
+  const samples = new Int16Array(bytes.buffer.slice(bytes.byteOffset + data, bytes.byteOffset + bytes.length - (bytes.length - data) % 2));
+  let silent = 0, wrong = 0, windows = 0;
+  for (let at = 1600; at + 3200 <= samples.length; at += 1600) {
+    let energy = 0, crossings = 0;
+    for (let i = at; i < at + 1600; i++) {
+      energy += samples[i] ** 2;
+      if (samples[i] < 0 !== samples[i - 1] < 0) crossings++;
+    }
+    windows++;
+    if (Math.sqrt(energy / 1600) < 100) silent++;
+    else if (Math.abs(crossings - 88) > 6) wrong++;
+  }
+  return {seconds: samples.length / 16000, windows, silent, wrong};
+}
+
+export const recordingStages = [
+  {name: '6-record', after: '4-online-again', title: '录音：暂停、继续、完成，每 5 分钟存一段', sound: 20,
+    async act(tools) {
+      const {ask, until, picture, device} = tools;
+      await start(tools);
+      await recorded(tools, 320);
+      await picture('6-record-running');
+      await ask(tap('[data-phone=pause]'));
+      const paused = await until('停下来', async () => { const now = await ask(look); return now.button === '继续' && now; });
+      must(paused.tip.includes('课间休息'), '暂停后没有说明：' + paused.tip);
+      await sleep(3000);
+      must((await ask(look)).seconds === paused.seconds, '暂停以后还在走字');
+      await picture('6-record-paused');
+      await ask(tap('[data-phone=pause]'));
+      await recorded(tools, paused.seconds + 60);
+      await finish(tools);
+      const [take] = await device.takes();
+      must(take.ended && take.mode === 'pick' && take.parts.length >= 3, '手机里存的不对：' + JSON.stringify(take));
+      must(take.parts.reduce((sum, part) => sum + part.duration, 0) === take.saved, '分段时长加起来对不上');
+    }},
+  {name: '7-classify', after: '6-record', title: '没选类别就关掉：重开接着问，选了才上传，网站收到的和原声一样，归档后手机里的才删', sound: 20,
+    async act(tools) {
+      const {ask, until, picture, device, site} = tools;
+      await until('重开以后接着问', async () => (await ask(look)).choice.includes('录好了'));
+      await picture('7-classify');
+      const [take] = await device.takes();
+      must(!site.calls.some(call => call.path.includes(take.id)), '还没选类别就传上去了');
+      await choose(tools, 'long');
+      const remote = await arrived(tools, take);
+      must(remote.status === 'done' && remote.organized, '网站没整理出来：' + remote.status_label);
+      must((await device.takes()).length === 1, '还没归档，手机里的原声就没了');
+      await site.archive(take.id, take.parts.map((part, index) => ({seq: index + 1, sha256: part.sha})));
+      await ask(command('retry', take.id));
+      await until('归档以后手机里的原声删掉', async () => (await device.takes()).length === 0);
+    }},
+  {name: '8-record-offline', after: '7-classify', title: '没网时录日记：先存手机，联网后自己传上去', online: false, sound: 20,
+    async act(tools) {
+      const {until, picture, device, site} = tools;
+      await start(tools);
+      await recorded(tools, 60);
+      await finish(tools);
+      await choose(tools, 'diary');
+      const [take] = await device.takes();
+      await until('试过、没传成', async () => (await device.takes())[0].error);
+      must((await device.takes())[0].uploaded === 0, '没网却记成传过了');
+      await picture('8-record-offline');
+      await site.online();
+      await arrived(tools, take);
+    }},
+  {name: '9-signed-out', after: '8-record-offline', title: '录着音退出登录：马上停下，记录不再显示，登回来接得上', sound: 20,
+    async act(tools) {
+      const {ask, until, device, site} = tools;
+      await start(tools);
+      await recorded(tools, 60);
+      // 录着音换页，录音不能停，新页面要接着显示。
+      await ask(`location.assign('/?page=settings&tab=security'); return true;`);
+      await until('换页以后还在录', async () => { const now = await ask(look); return now.open && now.button === '暂停' && now.seconds > 60; });
+      await until('点退出', () => ask(tap('[data-action=site-login-sign-out]')));
+      await until('回到登录框', async () => { const now = await ask(look); return now.login && !now.open; });
+      const kept = await until('录到的收好', async () => (await device.takes()).find(take => !take.ended && take.saved > 60_000));
+      await sleep(3000);
+      must((await device.takes()).find(take => take.id === kept.id).saved === kept.saved, '退出以后还在录');
+      must(await device.owner() === '', '退出以后还记着原来的人');
+      await ask(`const form = document.querySelector('#login-form');
+        for (const [name, value] of Object.entries(${JSON.stringify({username: site.username, password: site.password})})) {
+          form.elements[name].value = value;
+          form.elements[name].dispatchEvent(new Event('input', {bubbles: true}));
+        }
+        form.requestSubmit(); return true;`);
+      await until('登回来接得上', async () => (await ask(look)).button === '继续');
+      await finish(tools);
+      await ask(command('delete', kept.id));
+      await until('删掉', async () => !(await device.takes()).some(take => take.id === kept.id));
+      await ask(`location.assign('/?page=todos'); return true;`);
+    }},
+  // 云端机器装了虚拟声卡才有这一步：电脑放出来的声音就是模拟器麦克风听到的。
+  ...(process.env.HDY_LOOPBACK ? [{name: '10-microphone', after: '9-signed-out', title: '真的麦克风代码：切到后台接着录，声音不断',
+    async act(tools) {
+      const {ask, picture, device} = tools;
+      const player = spawn('afplay', [process.env.HDY_LOOPBACK], {stdio: 'ignore'});
+      try {
+        await start(tools);
+        await recorded(tools, 5);
+        await picture('10-microphone');
+        const [take] = await device.takes(), journal = device.recording(take.id, '1.aac-packets');
+        await device.leave();
+        await sleep(5000);
+        const before = (await stat(journal)).size;
+        await sleep(30_000);
+        const after = (await stat(journal)).size;
+        // 每秒 15.6 个包、每个包 256 字节上下，30 秒大约 120 KB。
+        must(after - before > 60_000, `切到后台以后没在录：30 秒只多了 ${after - before} 字节`);
+        await device.back();
+        await finish(tools);
+        const [done] = await device.takes(), heard = await listen(device.recording(take.id, '1.m4a'));
+        console.log('麦克风录到的：' + JSON.stringify(heard));
+        must(Math.abs(heard.seconds * 1000 - done.parts[0].duration) < 200, `时长对不上：记的 ${done.parts[0].duration}，文件 ${heard.seconds * 1000}`);
+        must(heard.seconds > 40, `只录到 ${heard.seconds} 秒`);
+        must(heard.silent + heard.wrong <= heard.windows * 0.02, `有断音或杂音：${heard.silent} 处没声，${heard.wrong} 处音高不对，共 ${heard.windows} 处`);
+        await ask(command('delete', take.id));
+      } finally { player.kill(); }
+    }}] : []),
+];
