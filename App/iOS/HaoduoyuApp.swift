@@ -48,6 +48,7 @@ final class PhoneApp {
             bridge.signedOut = { [weak self] in self?.pageSignedOut() }
             bridge.signedIn = { [weak self] in self?.checkLogin() }
             bridge.todosChanged = { [weak self] in self?.today.changedOnPage() }
+            bridge.focusChanged = { [weak self] in self?.today.focusOnPage($0) }
             let info = Bundle.main.infoDictionary ?? [:], version = info["CFBundleShortVersionString"] as? String ?? "", built = info["HDYBuildTime"] as? String ?? ""
             web.configuration.userContentController.add(bridge, name: "haoduoyu")
             shell.scripts = [PageScript.load("app", ["VERSION": version, "BUILT": built]), PageScript.load("recorder")]
@@ -141,9 +142,26 @@ final class PhoneApp {
         }
     }
 
-    /// 先用网页自己的输入框记：断网也能存下，还认得“明天买牛奶”。网页没准备好，再直接交给网站。
+    /// 写的什么就记什么，直接交给网站。没连上才交给网页自己的输入框，它断网也存得下；平时不用它，因为“明天买牛奶”这样的话，它还要人再确认一次，切走就没了。
     private func addTodo(_ draft: String = "", _ title: String = "添加待办") async {
+        // 从图标、控制中心冷启动时窗口还没出来，弹早了系统会直接丢掉，一声不响。
+        for _ in 0..<100 where shell.topController == nil || UIApplication.shared.applicationState != .active { try? await Task.sleep(for: .milliseconds(100)) }
         guard let text = await shell.ask(title, field: draft, hint: "待办内容", yes: "添加")?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
+        do {
+            try await Today.shared.add(text)
+            // 网页听到这个会重新读一遍清单。
+            _ = try? await shell.web.evaluateJavaScript("window.dispatchEvent(new Event('focus'))")
+            await today.show()
+        } catch {
+            if await leaveToPage(text) { return }
+            // 写好的字不能丢，连同原因再给一次。
+            await addTodo(text, (error as? Today.Trouble)?.text ?? "没记上，请再试一次")
+        }
+    }
+
+    /// 替人填进网页的输入框。返回 false 表示网页没接住。
+    private func leaveToPage(_ text: String) async -> Bool {
+        guard shell.phase == .ready, text.utf16.count <= 500 else { return false }
         let done = try? await shell.web.callAsyncJavaScript("""
             const wait = async find => { for (let i = 0; i < 50; i++) { const found = find(); if (found) return found; await new Promise(done => setTimeout(done, 100)); } };
             if (!document.querySelector('#todo-form')) document.querySelector('.mobile-nav [data-nav="todos"]')?.click();
@@ -155,15 +173,7 @@ final class PhoneApp {
             form.requestSubmit();
             return true;
             """, arguments: ["text": text, "day": Beijing.day(.now)], contentWorld: .page) as? Bool
-        guard done != true else { return }
-        do {
-            try await Today.shared.add(text)
-            _ = try? await shell.web.evaluateJavaScript("window.dispatchEvent(new Event('focus'))")
-            await today.refresh()
-        } catch {
-            // 写好的字不能丢，连同原因再给一次。
-            await addTodo(text, (error as? Today.Trouble)?.text ?? "没记上，请再试一次")
-        }
+        return done == true
     }
 
     // MARK: 准备

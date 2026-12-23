@@ -179,9 +179,9 @@ final class Recorder {
     private func comeBack() {
         guard interrupted, let id = liveID, !finishing else { return }
         comeback?.cancel()
-        let time = UIApplication.shared.beginBackgroundTask(withName: "接着录音")
+        let time = BackgroundTime("接着录音")
         comeback = Task { [weak self] in
-            defer { UIApplication.shared.endBackgroundTask(time) }
+            defer { time.giveBack() }
             for wait in [0.2, 1, 2, 5, 12] {
                 try? await Task.sleep(for: .seconds(wait))
                 guard let self, !Task.isCancelled, interrupted, liveID == id, !finishing else { return }

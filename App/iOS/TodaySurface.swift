@@ -11,7 +11,9 @@ final class TodaySurface {
 
     private let today = Today.shared
     private let reminders = Reminders()
+    /// 网页刚改过，正等着去问网站。
     private var waiting: Task<Void, Never>?
+    private var showing: Task<Void, Never>?
 
     /// 网页里现在的登录，nil 表示没登录。
     func bind(_ token: String?) async {
@@ -32,8 +34,19 @@ final class TodaySurface {
         waiting?.cancel()
         waiting = Task {
             try? await Task.sleep(for: .milliseconds(600))
-            if !Task.isCancelled { await refresh() }
+            guard !Task.isCancelled else { return }
+            waiting = nil
+            await refresh()
         }
+    }
+
+    /// 网页上刚开始、暂停或结束了专注。很多人点了开始就锁屏，所以不等再问一遍网站，马上把锁屏计时和到点提醒放好。
+    func focusOnPage(_ session: Reply) {
+        Task {
+            await today.took(session)
+            await show()
+        }
+        changedOnPage()
     }
 
     func focus(_ action: Today.FocusAction, session: String, version: Int, epoch: Int) async {
@@ -43,22 +56,39 @@ final class TodaySurface {
 
     /// 切走时：趁还有几秒，把小组件换成最新的。
     func leave() {
-        let time = UIApplication.shared.beginBackgroundTask(withName: "刷新小组件")
+        let time = BackgroundTime("刷新小组件")
+        // 网页刚改过、还没来得及问的，不管上次刷新有多近，都要问。
+        let changed = waiting != nil
+        waiting?.cancel()
+        waiting = nil
         Task {
-            await today.refresh(ifOlderThan: 10)
+            await today.refresh(ifOlderThan: changed ? 0 : 10)
             await show()
-            UIApplication.shared.endBackgroundTask(time)
+            time.giveBack()
         }
     }
 
-    private func show() async {
-        WidgetCenter.shared.reloadAllTimelines()
+    /// 照手机里现在存着的那份，把小组件、锁屏计时和到点提醒都换一遍。
+    /// 一次一次地来：两次挤在一起，会给同一次专注放两个锁屏计时。
+    func show() async {
+        let mine = Task { [showing] in
+            await showing?.value
+            await update()
+        }
+        showing = mine
+        await mine.value
+    }
+
+    private func update() async {
         let state = await today.state
+        // 重启后还没解锁过，什么都读不到：先别动锁屏上的东西。
+        guard state != .notYet else { return }
+        WidgetCenter.shared.reloadAllTimelines()
         guard case .ready(let content, let epoch) = state, let session = content.focus else {
             await Self.end(except: nil, atOnce: state == .signedOut)
             return hush(delivered: state == .signedOut)
         }
-        await Self.end(except: session.id)
+        await Self.end(except: session.id, epoch)
         // 每次专注只放一次，人划掉了就不再冒出来。App 在后台时系统不让放，等回到前台再放。
         let fresh = content.activityFor != session.id
         let shown = await Self.update(session)
@@ -92,8 +122,9 @@ final class TodaySurface {
 
     nonisolated private static func isOn(_ activity: Activity<FocusActivity>) -> Bool { activity.activityState == .active || activity.activityState == .stale }
 
-    nonisolated private static func end(except id: String?, atOnce: Bool = false) async {
-        for activity in Activity<FocusActivity>.activities where activity.attributes.id != id {
+    /// 上一次登录时放的也收走：按钮上带着那次的登录次序，点了没用。
+    nonisolated private static func end(except id: String?, _ epoch: Int = 0, atOnce: Bool = false) async {
+        for activity in Activity<FocusActivity>.activities where activity.attributes.id != id || activity.attributes.epoch != epoch {
             let last = activity.content.state.session
             // 正常到点的留一刻钟给人看见。提前结束的、退出登录的，马上收走。
             if atOnce || id != nil || !last.isOver(at: .now) { await activity.end(nil, dismissalPolicy: .immediate) }

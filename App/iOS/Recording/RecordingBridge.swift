@@ -11,10 +11,11 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
     private let recorder: Recorder
     private let reminders: Reminders
     private let uploads: Uploads
-    /// 登录没了、刚登录、待办变了，小组件也要知道。
+    /// 登录没了、刚登录、待办变了、专注刚开始或停下，小组件也要知道。
     var signedOut: () -> Void = {}
     var signedIn: () -> Void = {}
     var todosChanged: () -> Void = {}
+    var focusChanged: (Reply) -> Void = { _ in }
 
     // 网页这次绑定的是谁。三样齐全才算数。
     private var account = "", person = "", grant = ""
@@ -53,11 +54,10 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
         switch command.text("type") {
         case "lecture": command.text("action") == "bind" ? bind(command) : run(command)
         case "page":
-
             switch command.text("login") {
             case "lost": signOut()
             case "check": signedIn()
-            default: if command.text("todos") == "changed" { todosChanged() }
+            default: if let session = command.part("focus") { focusChanged(session) } else if command.text("todos") == "changed" { todosChanged() }
             }
         default: break
         }
@@ -68,7 +68,11 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
     private func bind(_ command: Reply) {
         // 网页说的账号，要和它自己存的登录身份对得上。
         let owner = command.text("pageOwner")
-        guard owner.wholeMatch(of: /[0-9a-f]{64}/) != nil else { return signOut() }
+        guard owner.wholeMatch(of: /[0-9a-f]{64}/) != nil else {
+            // 刚登录时，网页第一声“绑定”比它存下身份还早，那不是退出。真退出了，网页一定另外会说。
+            if !command.flag("offline") { forget() }
+            return
+        }
         person = owner
         account = command.text("account")
         grant = command.text("scope")
@@ -104,7 +108,14 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
         report()
     }
 
+    /// 网站说登录没了：录音停下，小组件也收起来。
     func signOut() {
+        forget()
+        signedOut()
+    }
+
+    /// 只管录音这边：不再认得是谁，正在录的停下收好，留在原来那个人名下。
+    private func forget() {
         account = ""
         person = ""
         grant = ""
@@ -112,7 +123,6 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
         resetPage()
         try? store.setOwner("")
         recorder.freeze()
-        signedOut()
     }
 
     private var bound: Bool { !grant.isEmpty && store.owner == claimed }
@@ -127,8 +137,9 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
     private func run(_ command: Reply) {
         let action = command.text("action"), id = command.text("id")
         if action == "logout" {
-            // 网站只是不给录音授权时也会说 logout。登录的还是同一个人，正在录的就接着录。
-            guard !command.flag("siteLoginLost"), !person.isEmpty, command.text("pageOwner") == person else { return signOut() }
+            if command.flag("siteLoginLost") { return signOut() }
+            // 网站只是不给录音授权时也会这么说，那时登录还在：小组件照旧。还是同一个人，正在录的就接着录。
+            guard !person.isEmpty, command.text("pageOwner") == person else { return forget() }
             grant = ""
             return resetPage()
         }

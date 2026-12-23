@@ -59,7 +59,7 @@ struct TodayCard: Equatable, Sendable {
         let updatedDay = Beijing.day(updated)
         stamp = [old ? "上次更新" : "更新于", updatedDay == today ? nil : Self.short(updatedDay), Beijing.clock(updated)].compactMap { $0 }.joined(separator: " ")
         stampMatters = old
-        if let notice = content.notice, notice.until > now {
+        if let notice = content.notice, notice.until > now, notice.until.timeIntervalSince(now) <= TodayContent.Notice.lasts {
             stamp = notice.text
             stampMatters = true
         }
@@ -92,7 +92,9 @@ struct TodayPlan: Equatable, Sendable {
                        content.verifiedAt?.addingTimeInterval(TodayCard.trust)]
         moments = [now] + changes.compactMap { $0 }.filter { $0 > now }.sorted()
 
-        let calm = content.failedAt != nil || content.updatedAt == nil ? 900.0 : Beijing.hour(now) < 6 ? 7200 : 1800
+        // 没连上就一刻钟后再试；一个多小时都没连上，改成一小时一次，不把一天的次数用光。
+        let lost = content.updatedAt.map { now.timeIntervalSince($0) > 4500 } ?? false
+        let calm = content.failedAt != nil ? (lost ? 3600.0 : 900) : content.updatedAt == nil ? 900 : Beijing.hour(now) < 6 ? 7200 : 1800
         reload = [now.addingTimeInterval(calm), midnight.addingTimeInterval(60), end.map { $0.addingTimeInterval(5) }]
             .compactMap { $0 }.filter { $0 > now }.min()
     }

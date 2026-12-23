@@ -68,7 +68,11 @@ struct TodayFiles: Sendable {
     /// 是不是刚装好，一次都没登录过。
     var isNew: Bool { !FileManager.default.fileExists(atPath: gateFile.path) }
 
-    var gate: Gate { read(gateFile) ?? Gate() }
+    /// nil 表示文件在、这会儿却读不到：手机重启后还没解锁过。这不等于没登录。
+    var gate: Gate? {
+        guard let data = try? Data(contentsOf: gateFile) else { return isNew ? Gate() : nil }
+        return (try? JSONDecoder().decode(Gate.self, from: data)) ?? Gate()
+    }
     func save(_ gate: Gate) throws { try write(gate, to: gateFile) }
 
     func content(_ epoch: Int) -> TodayContent { read(contentFile(epoch)) ?? TodayContent() }

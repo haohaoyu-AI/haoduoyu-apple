@@ -22,15 +22,26 @@ actor Today {
     private let files: TodayFiles
     private let box: LoginBox
     private let site: SiteClient
+    /// 刷新一次最多用多少秒。
+    private let limit: TimeInterval
     private let now: @Sendable () -> Date
+    /// 正在问网站的那一次刷新。
+    private var asking: Task<Void, Never>?
 
-    init(files: TodayFiles, box: LoginBox, site: SiteClient, now: @escaping @Sendable () -> Date = { .now }) {
+    init(files: TodayFiles, box: LoginBox, site: SiteClient, limit: TimeInterval = 25, now: @escaping @Sendable () -> Date = { .now }) {
         self.files = files
         self.box = box
         self.site = site
+        self.limit = limit
         self.now = now
-        // 钥匙串里的东西删了 App 还在。刚装好时先清掉，不能一打开就是上一个人。
-        if files.isNew { box.clear() }
+        // 钥匙串里的东西删了 App 还在。刚装好时先清掉，不能一打开就是上一个人；上次退出只办了一半的，这里办完。
+        // 只由 App 来做：小组件来做的话，可能正好删掉 App 刚要存下的登录。
+        #if !WIDGET_EXTENSION
+        if files.gate?.signedOut == true {
+            box.clear()
+            files.sweep(keep: nil)
+        }
+        #endif
     }
 
     // MARK: 现在是谁
@@ -38,7 +49,7 @@ actor Today {
     private enum Access { case open(SiteLogin), signedOut, notYet }
 
     private var access: Access {
-        let gate = files.gate
+        guard let gate = files.gate else { return .notYet }
         guard !gate.signedOut else { return .signedOut }
         switch box.read() {
         case .login(let login) where login.epoch == gate.epoch && login.owner == gate.owner: return .open(login)
@@ -58,28 +69,34 @@ actor Today {
     /// 网页里现在的登录。token 是空的表示网页确实没登录。返回 true 表示换了样子，该重画了。
     func bind(_ token: String?) async -> Bool {
         guard let token else { return signOut() }
-        if case .open(let login) = access, login.token == token { return false }
-        do {
-            let me = try await site.call("GET", "/auth/me", pass: Self.pass(token))
-            let owner = me.text("recordingScope")
-            guard me.flag("login"), owner.wholeMatch(of: /[0-9a-f]{64}/) != nil else { return signOut() }
-            let epoch = files.gate.epoch + 1
-            try box.write(SiteLogin(token: token, owner: owner, epoch: epoch))
-            try files.save(TodayFiles.Gate(epoch: epoch, signedOut: false, owner: owner))
-            files.sweep(keep: epoch)
-            return true
-        } catch let refusal as Refusal where refusal.status == 401 {
-            return signOut()
-        } catch {
-            // 没连上：先不动，下次再核对。
-            return false
+        for _ in 1...3 {
+            guard let before = files.gate else { return false }
+            if case .open(let login) = access, login.token == token { return false }
+            do {
+                let me = try await site.call("GET", "/auth/me", pass: Self.pass(token))
+                // 问的工夫里有人退出了，或小组件那边刚结束了旧的登录：这个回答不算，从头再问。真退出了，网站这次会说。
+                guard files.gate == before else { continue }
+                let owner = me.text("recordingScope")
+                guard me.flag("login"), owner.wholeMatch(of: /[0-9a-f]{64}/) != nil else { return signOut() }
+                let epoch = before.epoch + 1
+                try box.write(SiteLogin(token: token, owner: owner, epoch: epoch))
+                try files.save(TodayFiles.Gate(epoch: epoch, signedOut: false, owner: owner))
+                files.sweep(keep: epoch)
+                return true
+            } catch let refusal as Refusal where refusal.status == 401 {
+                return signOut(ifEpoch: before.epoch)
+            } catch {
+                // 没连上：先不动，下次再核对。
+                return false
+            }
         }
+        return false
     }
 
     /// 退出登录：不用联网，先锁上，再删东西。带着 epoch 来的是某次登录的 401，已经换了新登录就不算数。
     @discardableResult
     func signOut(ifEpoch epoch: Int? = nil) -> Bool {
-        var gate = files.gate
+        guard var gate = files.gate else { return false }
         if let epoch, epoch != gate.epoch { return false }
         guard !gate.signedOut || files.isNew else { return false }
         gate.epoch += 1
@@ -110,15 +127,36 @@ actor Today {
         var content = files.content(login.epoch)
         edit(&content)
         try? files.save(content, login.epoch)
+        // 写的那一下，另一边可能刚退出、刚扫过文件夹：再看一眼，不把待办留在手机里。
+        if let gate = files.gate, gate.epoch != login.epoch { files.sweep(keep: gate.signedOut ? nil : gate.epoch) }
     }
 
     // MARK: 刷新
 
-    /// age 秒以内刚刷新过就不再问网站。
+    /// age 秒以内刚刷新过就不再问网站。桌面上放着几个，系统会同时来要几份：正在问的那一次，大家一起等。
     func refresh(ifOlderThan age: TimeInterval = 0) async {
+        if age > 0, let asking { return await asking.value }
+        // 知道网站上刚有变化的，等手上这次问完，再问一次。
+        while let asking { await asking.value }
         guard case .open(let login) = access else { return }
+        // 比现在还晚的不算：那是手机的钟往回拨过。
+        if age > 0, let updated = files.content(login.epoch).updatedAt, abs(now().timeIntervalSince(updated)) < age { return }
+        let run = Task {
+            await ask(login)
+            asking = nil
+        }
+        asking = run
+        // 小组件只有十几秒可用。到点还没问完就收手，拿手上有的去画，不然系统会把它关掉，画面一直是旧的。
+        let end = Task { [limit] in
+            try await Task.sleep(for: .seconds(limit))
+            run.cancel()
+        }
+        await run.value
+        end.cancel()
+    }
+
+    private func ask(_ login: SiteLogin) async {
         let asked = now(), old = files.content(login.epoch)
-        if age > 0, let updated = old.updatedAt, asked.timeIntervalSince(updated) < age { return }
         do {
             await handOverEnding(login)
             // 昨天没做完的带到今天，网页每天第一次打开时也这么做，做几遍结果都一样。五点以后才带，免得熬夜时把今天当昨天。
@@ -252,11 +290,12 @@ actor Today {
         } catch let refusal as Refusal where refusal.status == 401 {
             signOut(ifEpoch: login.epoch)
         } catch let refusal as Refusal where !Self.isLater(refusal) {
-            // 别的设备刚动过。先看现在的样子；人想结束的还是这一次，就按新版本再结束一遍。
+            // 别的设备刚动过，或者改过待办的名字，锁屏上的按钮还带着旧版本。先看现在的样子：还是这一次、还停在人看见的那样，就按新版本再来一遍。
             await readFocus(login)
-            if action == .finish, let now = files.content(login.epoch).focus, now.id == id {
-                _ = try? await send(.finish, id, now.version, login)
+            if let now = files.content(login.epoch).focus, now.id == id, action == .finish || now.running == (action == .pause) {
+                let done = try? await send(action, id, now.version, login)
                 await readFocus(login)
+                if done != nil { return change(login) { $0.notice = nil } }
             }
             let left = files.content(login.epoch).focus
             if action == .start { change(login) { $0.say(left == nil ? "专注没开始，打开 App 看看" : "已有专注在进行", at: now()) } }
@@ -311,6 +350,15 @@ actor Today {
             if Self.isLater(error) || (error as? Refusal)?.status == 401 { return }
         }
         change(login) { $0.ending = nil }
+    }
+
+    /// 网页刚开始、暂停或结束了一次专注，网站的回答直接交过来。不用再问一遍：点了开始马上锁屏，也来得及放计时和到点提醒。
+    func took(_ answer: Reply) {
+        guard case .open(let login) = access, !answer.text("id").isEmpty else { return }
+        change(login) {
+            $0.focus = FocusSession(answer, at: now())
+            $0.focusWritten = now()
+        }
     }
 
     /// 记下已经给这次专注放过锁屏计时。

@@ -53,10 +53,14 @@ struct TodayProvider: AppIntentTimelineProvider {
 
 struct TodayWidgetView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.showsWidgetContainerBackground) private var hasBackground
     let entry: TodayEntry
 
     var body: some View {
         TodayCardView(entry: entry, family: family)
+            // 横着充电时的待机屏会拿掉底色，背后是黑的，字要用浅色。
+            .environment(\.colorScheme, hasBackground ? scheme : .dark)
             .containerBackground(for: .widget) { Paint.surface }
             .widgetURL(Route.todos.url)
     }

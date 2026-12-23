@@ -30,7 +30,12 @@
     else if (response.status === 401) response.clone().json().then(body => {
       if (body?.error?.code === 'LOGIN_REQUIRED') send({login: 'lost'});
     }, () => {});
-    if (response.ok && !['GET', 'HEAD'].includes(method) && /todo(?!-parse)|focus|widget-settings/.test(path)) send({todos: 'changed'});
+    if (response.ok && !['GET', 'HEAD'].includes(method) && /todo(?!-parse)|focus|widget-settings/.test(path)) {
+      // 开始、暂停、继续、结束专注时，把网站的回答一起交过去：点完马上锁屏，也来得及放锁屏计时。
+      const focus = method === 'POST' && /^\/focus\/sessions(\/[^/]+\/(pause|resume|finish))?$/.test(path);
+      if (focus) response.clone().json().then(body => send({todos: 'changed', focus: body?.data}), () => send({todos: 'changed'}));
+      else send({todos: 'changed'});
+    }
     return response;
   };
   window.dispatchEvent(new Event('haoduoyu-app-ready'));

@@ -24,6 +24,8 @@ struct TodayContent: Codable, Equatable, Sendable {
     }
 
     struct Notice: Codable, Equatable, Sendable {
+        /// 说十分钟。
+        static let lasts: TimeInterval = 600
         let text: String
         let until: Date
     }
@@ -56,7 +58,7 @@ struct TodayContent: Codable, Equatable, Sendable {
     var activityFor = ""
     var notice: Notice?
 
-    mutating func say(_ text: String, at now: Date) { notice = Notice(text: text, until: now.addingTimeInterval(600)) }
+    mutating func say(_ text: String, at now: Date) { notice = Notice(text: text, until: now.addingTimeInterval(Notice.lasts)) }
 
     // MARK: 收下网站的回答
 
@@ -78,7 +80,8 @@ struct TodayContent: Codable, Equatable, Sendable {
 
     /// asked 是发出这次读取的时刻。
     mutating func take(focus answer: Reply, askedAt asked: Date, at now: Date) {
-        guard focusWritten.map({ $0 <= asked }) ?? true else { return }
+        // 比发出时晚一分钟以上的不算：那是手机的钟往回拨过。
+        guard focusWritten.map({ $0 <= asked || $0.timeIntervalSince(asked) > 60 }) ?? true else { return }
         let session = FocusSession(answer.part("session"), at: now)
         if let session, let focus, session.id == focus.id, session.version < focus.version { return }
         focus = session?.id == ending?.id ? nil : session

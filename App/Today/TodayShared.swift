@@ -6,7 +6,12 @@ extension Today {
     static let shared: Today = {
         let folder = (Site.shared ?? .applicationSupportDirectory).appending(path: "today", directoryHint: .isDirectory)
         let site = SiteClient(origin: Site.origin.absoluteString, patience: 8)
-        return Today(files: TodayFiles(folder: folder), box: .keychain(group: Site.group, account: site.origin), site: site)
+        #if WIDGET_EXTENSION
+        let limit = 15.0
+        #else
+        let limit = 25.0
+        #endif
+        return Today(files: TodayFiles(folder: folder), box: .keychain(group: Site.group, account: site.origin), site: site, limit: limit)
     }()
 }
 

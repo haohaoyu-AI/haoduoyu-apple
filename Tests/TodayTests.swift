@@ -97,16 +97,68 @@ final class TodayTests: XCTestCase {
         let files = TodayFiles(folder: folder)
         site.beforeAnswer = { path in
             guard path == "/todos" else { return }
-            var gate = files.gate
-            gate.epoch += 1
-            gate.signedOut = true
-            try? files.save(gate)
+            Self.end(files)
             files.sweep(keep: nil)
         }
         await today.refresh()
         let after = await today.state
         XCTAssertEqual(after, .signedOut)
         XCTAssertFalse(written().contains("整理选题"))
+    }
+
+    /// 另一边（App 或小组件）把登录结束了。
+    private static func end(_ files: TodayFiles) {
+        guard var gate = files.gate else { return XCTFail("应该读得到") }
+        gate.epoch += 1
+        gate.signedOut = true
+        try? files.save(gate)
+    }
+
+    func testSigningOutWhileTheLoginIsBeingCheckedStaysSignedOut() async throws {
+        let today = try await signedIn()
+        let files = TodayFiles(folder: folder), site = site!
+        site.beforeAnswer = { path in
+            guard path == "/auth/me" else { return }
+            site.beforeAnswer = nil
+            site.signedOut = true
+            Self.end(files)
+        }
+        let changed = await today.bind(String(repeating: "9", count: 64))
+        XCTAssertFalse(changed)
+        let state = await today.state
+        XCTAssertEqual(state, .signedOut)
+    }
+
+    /// 小组件刚发现旧的登录过期，App 正好在存新的：新的要留得住。
+    func testTheOldLoginEndingMeanwhileDoesNotStopTheNewOne() async throws {
+        let today = try await signedIn()
+        let files = TodayFiles(folder: folder), site = site!
+        site.beforeAnswer = { path in
+            guard path == "/auth/me" else { return }
+            site.beforeAnswer = nil
+            Self.end(files)
+        }
+        let changed = await today.bind(String(repeating: "9", count: 64))
+        XCTAssertTrue(changed)
+        await today.refresh()
+        let state = await today.state
+        XCTAssertEqual(state.content?.rows.count, 3)
+    }
+
+    /// 重启后还没解锁过，共用文件夹里的东西读不到。不能当成没登录，更不能动手删。
+    func testFilesThatCannotBeReadYetAreLeftAlone() async throws {
+        let today = try await signedIn()
+        let file = folder.appending(path: "session.json").path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file)
+        let restarted = make()
+        let locked = await restarted.state
+        XCTAssertEqual(locked, .notYet)
+        await restarted.refresh()
+        await restarted.signOut()
+        XCTAssertEqual(TodayPlan(locked, now: clock.now).reload, clock.now + 900)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file)
+        let open = await today.state
+        XCTAssertEqual(open.content?.rows.count, 3)
     }
 
     func testRefusedLoginLocksAtOnce() async throws {
@@ -302,6 +354,34 @@ final class TodayTests: XCTestCase {
         XCTAssertEqual(card.stamp, "已有专注在进行")
     }
 
+    /// 锁屏上的按钮带着旧版本，点一下也要管用。别人已经暂停了的，就只刷新。
+    func testAnOldButtonStillWorksUnlessSomebodyElseWasFaster() async throws {
+        let today = try await signedIn()
+        site.focus = .init(id: "desk", status: "running", planned: 1500, focused: 60, version: 4)
+        await today.focus(.pause, session: "desk", version: 1, epoch: 1)
+        XCTAssertEqual(site.focus?.status, "paused")
+        let paused = await look(today)
+        XCTAssertEqual(paused.stamp, "更新于 10:00")
+        guard case .paused = paused.focus else { return XCTFail("应该停着") }
+        await today.focus(.pause, session: "desk", version: 1, epoch: 1)
+        XCTAssertEqual(site.focus?.version, 5)
+        let again = await look(today)
+        XCTAssertEqual(again.stamp, "专注在别处有变化，已刷新")
+    }
+
+    func testFocusStartedInThePageShowsWithoutAskingTheSite() async throws {
+        let today = try await signedIn()
+        site.log = []
+        await today.took(Reply(fields: ["id": "page", "status": "running", "version": 1, "planned_seconds": 1500, "focused_seconds": 0, "todo_text": "写稿"]))
+        let card = await look(today)
+        guard case .running(let session) = card.focus else { return XCTFail("应该在走") }
+        XCTAssertEqual(session.planned, 1500)
+        await today.took(Reply(fields: ["id": "page", "status": "finished", "version": 2]))
+        let content = await today.state.content, left = content?.focus
+        XCTAssertNil(left)
+        XCTAssertEqual(site.log, [])
+    }
+
     func testPauseWithoutNetworkIsNotKeptForLater() async throws {
         let today = try await signedIn()
         site.focus = .init(id: "desk", status: "running", planned: 1500, focused: 60, version: 1)
@@ -351,6 +431,63 @@ final class TodayTests: XCTestCase {
         await today.refresh()
         await today.refresh()
         XCTAssertEqual(site.log.filter { $0.contains("todo-carry") }.count, 1)
+    }
+
+    func testSeveralWidgetsAtOnceAskOnlyOnce() async throws {
+        let today = make()
+        _ = await today.bind(FakeToday.token)
+        async let one: Void = today.refresh(ifOlderThan: 60)
+        async let two: Void = today.refresh(ifOlderThan: 60)
+        async let three: Void = today.refresh(ifOlderThan: 60)
+        _ = await (one, two, three)
+        XCTAssertEqual(site.log.filter { $0.hasPrefix("GET /todos ") }.count, 1)
+        // 知道网站上刚有变化的，不能拿别人问到一半的充数。
+        async let first: Void = today.refresh()
+        async let second: Void = today.refresh()
+        _ = await (first, second)
+        XCTAssertEqual(site.log.filter { $0.hasPrefix("GET /todos ") }.count, 3)
+    }
+
+    /// 小组件只有十几秒可用。网很慢时到点就收手，手上的清单还在。
+    func testASlowNetworkStopsAtTheLimit() async throws {
+        _ = try await signedIn()
+        clock.now += 3600
+        let clock = clock!
+        let slow = Today(files: TodayFiles(folder: folder), box: login.box, site: SiteClient(origin: "https://example.test/", patience: 8) { _, _ in
+            try await Task.sleep(for: .seconds(60))
+            throw URLError(.timedOut)
+        }, limit: 0.2, now: { clock.now })
+        let began = Date.now
+        await slow.refresh()
+        XCTAssertLessThan(Date.now.timeIntervalSince(began), 10)
+        let content = await slow.state.content
+        XCTAssertEqual(content?.rows.count, 3)
+        XCTAssertNotNil(content?.failedAt)
+    }
+
+    func testWithoutNetworkItAsksLessAndLess() async throws {
+        let today = try await signedIn()
+        site.offline = true
+        clock.now += 600
+        await today.refresh()
+        let soon = await today.state
+        XCTAssertEqual(TodayPlan(soon, now: clock.now).reload, clock.now + 900)
+        clock.now += 7200
+        await today.refresh()
+        let later = await today.state
+        XCTAssertEqual(TodayPlan(later, now: clock.now).reload, clock.now + 3600)
+    }
+
+    func testAClockSetBackDoesNotFreezeTheWidget() async throws {
+        let today = try await signedIn()
+        await today.focus(.start, epoch: 1)
+        site.focus?.status = "finished"
+        clock.now -= 7200
+        site.log = []
+        await today.refresh(ifOlderThan: 60)
+        XCTAssertTrue(site.log.contains("GET /todos 200"))
+        let content = await today.state.content, left = content?.focus
+        XCTAssertNil(left)
     }
 
     func testOldDayCannotBeTicked() async throws {

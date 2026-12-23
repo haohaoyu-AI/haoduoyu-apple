@@ -65,8 +65,8 @@ struct ChooseTagIntent: WidgetConfigurationIntent {
 
     struct Tags: DynamicOptionsProvider {
         func results() async throws -> [String] {
-            let tags = await Today.shared.state.content?.tags ?? []
-            return tags.isEmpty ? [TodayCard.all] : tags
+            // “全部”总要在：网站上关掉了它，也得能改回来。
+            [TodayCard.all] + (await Today.shared.state.content?.tags ?? []).filter { $0 != TodayCard.all }
         }
 
         func defaultResult() async -> String? { TodayCard.all }
