@@ -22,7 +22,7 @@ final class RecordingBadge {
         for activity in Activity<RecordingActivity>.activities where activity.attributes.id != face?.id { await activity.end(nil, dismissalPolicy: .immediate) }
         guard let face else { return }
         // 录着的时候每分钟报一次平安。三分钟没动静，多半是 App 被系统关了，锁屏上会写出来，不能让人以为还在录。
-        let content = ActivityContent(state: face.state, staleDate: face.state.recording ? .now + 180 : nil, relevanceScore: 100)
+        let content = ActivityContent(state: face.state, staleDate: face.state.recording ? Date.now.addingTimeInterval(180) : nil, relevanceScore: 100)
         var found = false
         for activity in Activity<RecordingActivity>.activities where activity.activityState == .active || activity.activityState == .stale {
             await activity.update(content)

@@ -97,7 +97,7 @@ final class TodaySurface {
             let last = activity.content.state.session
             // 正常到点的留一刻钟给人看见。提前结束的、退出登录的，马上收走。
             if atOnce || id != nil || !last.isOver(at: .now) { await activity.end(nil, dismissalPolicy: .immediate) }
-            else if isOn(activity) { await activity.end(content(last, done: true), dismissalPolicy: .after(.now + 900)) }
+            else if isOn(activity) { await activity.end(content(last, done: true), dismissalPolicy: .after(Date.now.addingTimeInterval(900))) }
         }
     }
 
