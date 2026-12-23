@@ -22,7 +22,7 @@ final class Recorder {
     private var writer: TakeWriter?
     private var finishing = false
     private var watch: Task<Void, Never>?
-    /// 被来电、闹钟这些打断的，等它们结束自己接着录。
+    /// 不是人点的停。被来电、闹钟打断的，等它们结束自己接着录；麦克风掉了的，马上再接，接不上等打开 App 时再试。
     private var interrupted = false
     private var stoppedAt = Date.now
     private var comeback: Task<Void, Never>?
@@ -108,6 +108,7 @@ final class Recorder {
         gap.until = .distantPast
         interrupted = false
         deaf = false
+        allowSounds(false)
         reminders.cancel()
         reminders.keepGuard()
         keepWatch(writer)
@@ -140,7 +141,7 @@ final class Recorder {
                 quiet = now.elapsed == last ? quiet + 1 : 0
                 last = now.elapsed
                 if quiet == 5 { try? source.reconnect() }
-                if quiet >= 10 { return lost(Microphone.unplugged, comingBack: false) }
+                if quiet >= 10 { return lost(Microphone.dropped, comingBack: true) }
                 listenForSilence(now.silent)
                 if !warned, now.elapsed >= TakeStore.longest - 300_000 {
                     warned = true
@@ -162,11 +163,15 @@ final class Recorder {
         let now = silent >= 15_000
         guard now != deaf else { return }
         deaf = now
+        // 录着音的时候，系统平时不放提示音，也不震。这会儿反正没录到声音，放开它，锁着屏也听得见提醒。
+        allowSounds(now)
         if now { reminders.silent() } else { reminders.heardAgain() }
         changed()
     }
 
-    /// comingBack：对方用完麦克风会还回来，来电、闹钟都是。
+    private func allowSounds(_ allowed: Bool) { try? AVAudioSession.sharedInstance().setAllowHapticsAndSystemSoundsDuringRecording(allowed) }
+
+    /// comingBack：过后能自己接着录。对方用完麦克风会还回来的，或者只是掉了线的。
     private func lost(_ reason: String, comingBack: Bool) {
         guard let writer else { return }
         alarm = "录音已暂停。" + reason
@@ -179,6 +184,11 @@ final class Recorder {
     private func comeBack() {
         guard interrupted, let id = liveID, !finishing else { return }
         comeback?.cancel()
+        // 隔了一个多小时才回来，多半早下课了，不能自己又录起来。
+        guard Date.now.timeIntervalSince(stoppedAt) < 3600 else {
+            interrupted = false
+            return rest(because: "录音已暂停。中断得比较久，要接着录请点「继续」。")
+        }
         let time = BackgroundTime("接着录音")
         comeback = Task { [weak self] in
             defer { time.giveBack() }
@@ -194,7 +204,7 @@ final class Recorder {
                 return changed()
             }
             guard let self, !Task.isCancelled, interrupted, liveID == id else { return }
-            interrupted = false
+            // interrupted 留着：电话还没挂、手机锁着，这时本来就接不上。挂断时、打开 App 时会再来试。
             rest(because: "录音已暂停。没能自动接上，请点「继续」。")
             reminders.interrupted()
         }
@@ -215,13 +225,16 @@ final class Recorder {
         if case .problem(let reason) = ending { alarm = "录音已暂停。" + reason }
         rest(because: alarm)
         if !alarm.isEmpty { reminders.interrupted() }
+        // 麦克风掉了的没人会来说“好了”，自己马上去接。被来电打断的，要等系统说打断结束。
+        if interrupted, !source.isTaken { comeBack() }
     }
 
     /// 停在这里等人来点。reason 是空的，就是人自己点的暂停。
     private func rest(because reason: String) {
         alarm = reason
         reminders.cancel()
-        if let id = liveID { _ = try? store.update(id) { $0.tip = reason.isEmpty ? Self.resting : reason } }
+        // 会自己接着录的，那句话只在 App 活着时说（见 warning）。App 要是接着被关掉，就没人来接了，重开时该说的是“上次中断”。
+        if let id = liveID { _ = try? store.update(id) { $0.tip = reason.isEmpty ? Self.resting : interrupted ? "" : reason } }
         showBadge()
         changed()
     }

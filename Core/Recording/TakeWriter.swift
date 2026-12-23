@@ -146,7 +146,8 @@ final class TakeWriter: @unchecked Sendable {
             return
         }
         _ = try keep(encoder.encode(nil))
-        if !packets.isEmpty { try seal(max(1, elapsed - (store.read(id)?.saved ?? 0))) }
+        // 恰好在换文件的那一下停，下一段只剩一两个包，系统放不出来：不封，留给 recover 挪开。
+        if packets.count > 2 { try seal(max(1, elapsed - (store.read(id)?.saved ?? 0))) } else { try journal?.close() }
     }
 
     private static func isDead(_ sound: AVAudioPCMBuffer) -> Bool {

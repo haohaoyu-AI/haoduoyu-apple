@@ -7,6 +7,8 @@ protocol SoundSource: AnyObject {
     var onLoss: (String, Bool) -> Void { get set }
     /// 打断结束，可以接着录了。停着的时候也会叫。
     var onReturn: () -> Void { get set }
+    /// 麦克风正被来电之类占着，还没还回来。
+    var isTaken: Bool { get }
     func start(_ hear: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws
     /// 声音还是没来时，重新接一次。
     func reconnect() throws
@@ -18,6 +20,7 @@ protocol SoundSource: AnyObject {
 final class Microphone: SoundSource {
     static let interrupted = "被通话或其他应用打断了，结束后会自动接着录。"
     static let unplugged = "麦克风已断开，请检查设备后继续。"
+    static let dropped = "麦克风断开了，正在重新接上。"
 
     var onLoss: (String, Bool) -> Void = { _, _ in }
     var onReturn: () -> Void = {}
@@ -27,6 +30,7 @@ final class Microphone: SoundSource {
     private var repairs: Task<Void, Never>?
     /// 系统把声音收走了，还没还回来。
     private var taken = false
+    var isTaken: Bool { taken }
 
     init() { watch() }
 
@@ -46,8 +50,13 @@ final class Microphone: SoundSource {
 
     func reconnect() throws {
         guard hear != nil else { return }
-        try AVAudioSession.sharedInstance().setActive(true)
-        try connect()
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+            try connect()
+        } catch {
+            // 锁着屏插拔耳机就会走到这里：在后台，系统不许能混音的录音重新启动，换成独占的再试一次。
+            try open(mixing: false)
+        }
     }
 
     func stop() {
@@ -103,7 +112,7 @@ final class Microphone: SoundSource {
                 guard let self, !Task.isCancelled, hear != nil, !taken else { return }
                 if (try? reconnect()) != nil { return }
             }
-            self?.onLoss(Self.unplugged, false)
+            self?.onLoss(Self.dropped, true)
         }
     }
 

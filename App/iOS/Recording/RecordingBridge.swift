@@ -103,9 +103,16 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
                 return
             }
         }
-        for take in store.mine() where !take.ended && recorder.liveID != take.id { try? store.recover(take.id) }
+        tidyUp()
         uploads.signedIn()
+        // 小组件那边要是刚才没核对成（网慢、刚登录就赶上换页），借这个机会再来一次。已经认得的，它马上就返回。
+        signedIn()
         report()
+    }
+
+    /// 上次没收好尾的，接着收：被杀掉的，或者点了“完成”却因为没空间存不下的。
+    private func tidyUp() {
+        for take in store.mine() where !take.ended && recorder.liveID != take.id { try? store.recover(take.id) }
     }
 
     /// 网站说登录没了：录音停下，小组件也收起来。
@@ -267,6 +274,7 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
     func appear() {
         if recorder.liveID != nil { showRecorder = true }
         recorder.appear()
+        if bound { tidyUp() }
         watchPage()
         Task {
             noticesAllowed = await reminders.allowed()

@@ -64,8 +64,7 @@ final class Uploads {
     private func work(_ job: @escaping @Sendable (Uploader) async -> Void) {
         timer?.cancel()
         hold()
-        // 先约好下次，再动手传：传到一半被系统停下，后面的话就轮不到说了。
-        if remaining > 0 { askForLater(.now.addingTimeInterval(60)) }
+        askForLaterFirst()
         Task {
             await job(uploader)
             await planNext()
@@ -94,6 +93,11 @@ final class Uploads {
         guard holding != .invalid else { return }
         UIApplication.shared.endBackgroundTask(holding)
         holding = .invalid
+    }
+
+    /// 还有没交完的：声音没传完，或者只差最后收尾那一步。
+    private var unfinished: Bool {
+        store.mine().contains { $0.ended && !$0.isPending && !$0.blocked && !$0.site && !$0.deleting && $0.saved > 0 }
     }
 
     /// 还差多少毫秒的声音没传。
@@ -141,6 +145,7 @@ final class Uploads {
     private(set) var problem = ""
 
     private func woken(_ handed: Handed) {
+        askForLaterFirst()
         if let long = handed.task as? BGContinuedProcessingTask {
             carried = handed
             load = max(1, remaining)
@@ -149,15 +154,14 @@ final class Uploads {
         // 系统要收回时间，或者人在进度条上点了取消：手上这段断了没关系，下次从断的那一小块接着来。
         handed.task.expirationHandler = { [weak self] in
             Task { @MainActor in
-                self?.askForLater(.now.addingTimeInterval(60))
                 if self?.carried === handed { self?.carried = nil }
                 handed.done(false)
             }
         }
         Task {
             await uploader.wake()
-            // 断一下网、网站忙一下，不等于传完了。时间还在手里，就等到点再试，直到传完，或系统来收。
-            while !handed.over, remaining > 0, let next = await uploader.nextTime() {
+            // 断一下网、网站忙一下，不等于传完了。时间还在手里，就等到点再试，直到交完，或系统来收。
+            while !handed.over, unfinished, let next = await uploader.nextTime() {
                 let wait = Double(next) / 1000 - Date.now.timeIntervalSince1970
                 guard wait < 600 else { break }
                 try? await Task.sleep(for: .seconds(max(1, wait)))
@@ -165,7 +169,7 @@ final class Uploads {
             }
             await planNext()
             if carried === handed { carried = nil }
-            handed.done(remaining == 0)
+            handed.done(!unfinished)
         }
     }
 
@@ -183,7 +187,7 @@ final class Uploads {
 
     /// App 开着就到点再试；关了以后，请系统在有网、有空时叫醒一次。
     private func planNext() async {
-        guard let next = await uploader.nextTime() else { return BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.laterTask) }
+        guard let next = await uploader.nextTime() else { return }
         let date = Date(timeIntervalSince1970: max(Double(next) / 1000, Date.now.timeIntervalSince1970 + 1))
         timer?.cancel()
         timer = Task { [weak self] in
@@ -192,6 +196,9 @@ final class Uploads {
         }
         askForLater(date)
     }
+
+    /// 动手传之前先约好下次：传到一半被系统停下，后面的话就轮不到说了。顺利传完以后，planNext 会换成准确的时间。
+    private func askForLaterFirst() { if unfinished { askForLater(.now.addingTimeInterval(900)) } }
 
     /// 同一个名字只留最后一次约的。
     private func askForLater(_ date: Date) {

@@ -6,6 +6,7 @@ import AVFAudio
 final class ToneSource: SoundSource {
     var onLoss: (String, Bool) -> Void = { _, _ in }
     var onReturn: () -> Void = {}
+    private(set) var isTaken = false
     private let speed: Int
     private var playing: Task<Void, Never>?
     /// 放到第几个采样了。暂停以后接着数，不从头来。
@@ -19,6 +20,7 @@ final class ToneSource: SoundSource {
             var ringing = false
             while let self {
                 let now = FileManager.default.fileExists(atPath: call)
+                isTaken = now
                 if now, !ringing { onLoss(Microphone.interrupted, true) }
                 if !now, ringing { onReturn() }
                 ringing = now

@@ -109,6 +109,23 @@ final class TakeTests: FolderTestCase {
         XCTAssertEqual(try Data(contentsOf: store.audio(id, 1)), sound, "封好的文件一个字节都不能变")
     }
 
+    /// 恰好在满 5 分钟前后停下：下一段只有一两个包，系统放不出来。不能因为它，让整条录音结束不了、又挡住后面的。
+    func testStoppingRightAtTheFiveMinuteMarkCanAlwaysBeFinished() throws {
+        let store = try openStore()
+        for (index, seconds) in [299.92, 299.97, 300.02].enumerated() {
+            let id = "1111111\(index)-2222-4333-8444-555555555555"
+            try store.create(id, title: "")
+            XCTAssertEqual(try record(tone(440, seconds: seconds, block: 1600), into: store, id), .asked, "\(seconds)")
+            try store.recover(id)
+            try store.end(id)
+            let take = try XCTUnwrap(store.read(id))
+            XCTAssertTrue(take.ended)
+            XCTAssertEqual(Double(take.saved), seconds * 1000, accuracy: 140, "\(seconds)")
+            assertContinuous(take)
+            XCTAssertNil(store.current, "结束了就不能再挡着下一条")
+        }
+    }
+
     func testFinishInterruptedByAKillIsCompletedOnTheNextOpen() throws {
         let store = try openStore()
         try store.create(id, title: "")

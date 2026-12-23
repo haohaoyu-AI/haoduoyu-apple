@@ -156,7 +156,8 @@ final class TakeStore: @unchecked Sendable {
                 try enter(take, file, duration: packets > 0 ? packets * AACEncoder.packetMilliseconds : Self.playable(file))
             } else if FileManager.default.fileExists(atPath: log.path) {
                 let packets = try PacketJournal.packets(in: log)
-                if !packets.isEmpty {
+                // 一两个包（0.13 秒）的尾巴系统放不出来，封了也过不了“能放”这一关。挪开它，不能让整条录音结束不了。
+                if packets.count > 2 {
                     try seal(id, packets: packets, duration: packets.count * AACEncoder.packetMilliseconds)
                 } else if try Data(contentsOf: log).isEmpty {
                     try FileManager.default.removeItem(at: log)
@@ -220,7 +221,10 @@ final class TakeStore: @unchecked Sendable {
     // MARK: 小零件
 
     var freeSpace: Int {
-        let values = try? root.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+        // URL 会记住上次问到的数。不先忘掉，人腾出了空间，这里还说没有。
+        var fresh = root
+        fresh.removeAllCachedResourceValues()
+        let values = try? fresh.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
         let important = Int(values?.volumeAvailableCapacityForImportantUsage ?? 0)
         return important > 0 ? important : values?.volumeAvailableCapacity ?? 0
     }
