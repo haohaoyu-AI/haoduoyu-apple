@@ -258,7 +258,19 @@ final class WebShell: NSObject {
 
     // MARK: 离开和回来
 
-    func leave() { leftAt = .now }
+    func leave() {
+        leftAt = .now
+        #if os(iOS)
+        // 按着说话时切走或锁屏：给网页一点时间，把说到这里的存好。
+        guard web.microphoneCaptureState != .none else { return }
+        let time = UIApplication.shared.beginBackgroundTask(withName: "存下语音")
+        Task {
+            for _ in 0..<22 where web.microphoneCaptureState != .none { try? await Task.sleep(for: .seconds(1)) }
+            try? await Task.sleep(for: .seconds(3))
+            UIApplication.shared.endBackgroundTask(time)
+        }
+        #endif
+    }
 
     /// 回到前台。网页进程没了就重开；还在的话问一声，三秒没回答也算没了，WebKit 有时会留下一张白页。
     func comeBack() {
