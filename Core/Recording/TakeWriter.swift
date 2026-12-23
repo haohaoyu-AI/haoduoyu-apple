@@ -16,6 +16,8 @@ final class TakeWriter: @unchecked Sendable {
         /// 这一条一共录了多少毫秒。
         var elapsed: Int
         var level = 0
+        /// 麦克风连着多少毫秒交来的全是零。真的麦克风再安静也有底噪，全是零就是没在听。
+        var silent = 0
         /// 分段快用完了，再暂停一次就得结束。
         var lastPart: Bool
     }
@@ -35,6 +37,7 @@ final class TakeWriter: @unchecked Sendable {
     private var partIndex = 0
     private var samples = 0
     private var level = 0
+    private var silent = 0
     private var ended = false
 
     /// 接着已经存好的部分往下录。录之前要先 recover 过。
@@ -84,10 +87,12 @@ final class TakeWriter: @unchecked Sendable {
             return finish(.problem("录音中断，检查麦克风和可用空间后可继续"))
         }
         level = max(Self.level(sound), level * 7 / 8)
-        let now = (elapsed, level)
+        silent = Self.isDead(sound) ? silent + Int(sound.frameLength) / (AACEncoder.sampleRate / 1000) : 0
+        let now = (elapsed, level, silent)
         shared.withLock {
             $0.elapsed = now.0
             $0.level = now.1
+            $0.silent = now.2
         }
         if samples >= mostSamples { finish(.full) }
     }
@@ -133,6 +138,11 @@ final class TakeWriter: @unchecked Sendable {
         }
         shared.withLock { $0.level = 0 }
         onEnd(result)
+    }
+
+    private static func isDead(_ sound: AVAudioPCMBuffer) -> Bool {
+        guard let samples = sound.int16ChannelData?[0] else { return false }
+        return (0..<Int(sound.frameLength)).allSatisfy { samples[$0] == 0 }
     }
 
     /// 和安卓版同一个算法：去掉直流以后的均方根。

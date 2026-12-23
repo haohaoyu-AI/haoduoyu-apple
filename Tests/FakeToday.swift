@@ -29,7 +29,11 @@ final class FakeBox: @unchecked Sendable {
 /// 照着网站的规矩回话的假网站，只管小组件用到的几个接口。
 final class FakeToday: @unchecked Sendable {
     struct Todo { let id: String; var text: String, version = 1, completed = false, note = "", tag = "" }
-    struct Focus { let id: String; var status: String, planned: Int?, focused: Int, version: Int, endAt: String? }
+    struct Focus {
+        let id: String
+        var status: String, planned: Int?, focused: Int, version: Int
+        var endAt: String? = nil
+    }
 
     static let token = String(repeating: "1", count: 64)
 
@@ -83,8 +87,9 @@ final class FakeToday: @unchecked Sendable {
         case ("GET", "todo-tags"): return (200, ["tags": Dictionary(uniqueKeysWithValues: todos.filter { !$0.tag.isEmpty }.map { ($0.id, $0.tag) })])
         case ("GET", "widget-settings"): return (200, ["tags": ["全部", "工作", "生活", "读书"]])
         case ("GET", "focus") where parts[1] == "current":
-            let open = focus.flatMap { $0.status == "finished" ? nil : show($0) }
-            return (200, ["session": open ?? NSNull(), "today": ["date": "2026-12-23", "total_seconds": 2760]])
+            var open: Any = NSNull()
+            if let focus, focus.status != "finished" { open = show(focus) }
+            return (200, ["session": open, "today": ["date": "2026-12-23", "total_seconds": 2760] as [String: Any]])
         case ("GET", "focus"): return focus?.id == parts[2] ? (200, show(focus!)) : (404, "NOT_FOUND")
         case ("POST", "focus") where parts.count == 2:
             guard focus == nil || focus?.status == "finished" else { return (409, "FOCUS_ACTIVE") }

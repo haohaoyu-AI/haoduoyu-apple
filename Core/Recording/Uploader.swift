@@ -7,7 +7,8 @@ actor Uploader {
     private let site: SiteClient
     private let cookie: @Sendable () async -> String?
     private let now: @Sendable () -> Int
-    private let changed: @Sendable () -> Void
+    /// 有一条往前走了一步。编号是正在传的那条，空的表示这会儿没在传。
+    private let changed: @Sendable (String?) -> Void
 
     private var running = false
     private var again = false
@@ -15,7 +16,7 @@ actor Uploader {
     private var waitingForLogin: Set<String> = []
 
     init(store: TakeStore, site: SiteClient, cookie: @escaping @Sendable () async -> String?,
-         now: @escaping @Sendable () -> Int = { Int(Date.now.timeIntervalSince1970 * 1000) }, changed: @escaping @Sendable () -> Void = {}) {
+         now: @escaping @Sendable () -> Int = { Int(Date.now.timeIntervalSince1970 * 1000) }, changed: @escaping @Sendable (String?) -> Void = { _ in }) {
         self.store = store
         self.site = site
         self.cookie = cookie
@@ -39,8 +40,9 @@ actor Uploader {
         repeat {
             again = false
             while let id = due() {
+                changed(id)
                 await handle(id)
-                changed()
+                changed(nil)
             }
         } while again
         running = false
@@ -80,15 +82,33 @@ actor Uploader {
             return block(id, "网站录音已更新，请核对后重新删除")
         case "AUDIO_CACHE_FULL": return postpone(id, "网站空间不足，稍后自动补传", refusal.retryAfter)
         case "SEGMENT_BUSY", "AUDIO_INCOMPLETE": return postpone(id, "网站暂时忙，稍后自动补传", refusal.retryAfter)
+        case "PAUSED": return postpone(id, "网站暂时不能接收，稍后自动补传", 3600)
+        // 登录的不是原来那个人。什么都没传出去，等原来的人登录回来自己接着传。
+        case "ACCOUNT", "RECORDING_OWNER_CHANGED": return waitForLogin(id)
+        case "NOT_FOUND" where store.read(id)?.created == true: return goneFromSite(id)
         default: break
         }
         switch refusal.status {
-        case 401:
-            waitingForLogin.insert(id)
-            _ = try? store.update(id) { $0.error = "请用原账号打开录音库后再试"; $0.retry = false }
+        case 401: waitForLogin(id)
         case 403, 404: block(id, "请用原账号打开录音库后再试")
-        case 408, 429, 500...: postpone(id, "网站暂时忙，稍后自动补传", refusal.retryAfter)
+        case 408, 425, 429, 500...: postpone(id, "网站暂时忙，稍后自动补传", refusal.retryAfter)
         default: block(id, "网站未接收，请保留手机原声并重试")
+        }
+    }
+
+    private func waitForLogin(_ id: String) {
+        waitingForLogin.insert(id)
+        _ = try? store.update(id) {
+            $0.error = "请用原账号打开录音库后再试"
+            $0.retry = false
+        }
+    }
+
+    /// 人已经在网站上删了它。手机里的原声留着，由人决定。要是本来就在删，那就一起删掉。
+    private func goneFromSite(_ id: String) {
+        if store.read(id)?.deleting == true { try? store.clear(id) } else {
+            _ = try? store.update(id) { $0.site = false }
+            block(id, "网站已删除，请在最近删除找回或确认删除手机原声")
         }
     }
 
@@ -131,12 +151,13 @@ actor Uploader {
             _ = try current(id, deleting: false)
             take = try store.update(id) {
                 $0.sent += 1
+                $0.block = 0
                 $0.uploaded = part.start + part.duration
                 $0.attempt = 0
                 $0.next = 0
                 $0.error = ""
             }
-            changed()
+            changed(id)
         }
         try await conclude(id, pass)
     }
@@ -149,8 +170,9 @@ actor Uploader {
         let scope = me.text("recordingScope"), shared = me.flag("publicBusiness")
         guard me.flag("login"), scope.wholeMatch(of: /[0-9a-f]{64}/) != nil else { throw Refusal(code: "LOGIN_REQUIRED", status: 401) }
         pass.recordingScope = scope
-        let grant = try await site.call("GET", "/recordings/enabled", pass: pass).part("lecture")
-        guard let grant, grant.number("max_ms") == TakeStore.longest, grant.flag("public") == shared,
+        // 网站暂时关了手机长录音，过一小时再问。
+        guard let grant = try await site.call("GET", "/recordings/enabled", pass: pass).part("lecture") else { throw Refusal(code: "PAUSED", status: 503) }
+        guard grant.number("max_ms") == TakeStore.longest, grant.flag("public") == shared,
               Self.owner(origin: site.origin, account: me.text("id"), recordingScope: scope, grant: grant.text("scope")) == take.owner else {
             throw Refusal(code: "ACCOUNT", status: 403)
         }
@@ -173,7 +195,12 @@ actor Uploader {
         }
         if remote == nil {
             _ = try current(id, deleting: deleting)
-            if !deleting { try store.update(id) { $0.attempted = true } }
+            // 网站上根本没有，手机里的删掉就完了。
+            if deleting {
+                try store.clear(id)
+                return false
+            }
+            try store.update(id) { $0.attempted = true }
             remote = try await site.call("POST", "/recordings", pass: pass, json: [
                 "id": id, "source": "app", "mode": take.mode.rawValue, "native_lecture": take.mode == .long, "title": take.title,
                 "duration_ms": 0, "started_at": take.startedAt])
@@ -199,22 +226,38 @@ actor Uploader {
         guard let bytes = try? Data(contentsOf: file, options: .mappedIfSafe), bytes.count == part.size, TakeStore.sha(bytes) == part.sha else {
             throw Refusal(code: "LOCAL_FILE", status: 409)
         }
+        let path = "/recordings/\(take.id)/segments/\(number)"
+        var headers = ["Content-Type": "audio/mp4", "X-Audio-Sha256": part.sha, "X-Audio-Bytes": String(part.size),
+                       "X-Segment-Start-Ms": String(part.start), "X-Segment-Duration-Ms": String(part.duration), "X-Recording-Continues": "1"]
         do {
-            let receipt = try await site.call("PUT", "/recordings/\(take.id)/segments/\(number)", pass: pass, file: file, headers: [
-                "Content-Type": "audio/mp4", "X-Audio-Sha256": part.sha, "X-Audio-Bytes": String(part.size),
-                "X-Segment-Start-Ms": String(part.start), "X-Segment-Duration-Ms": String(part.duration), "X-Recording-Continues": "1"])
+            // 和网页、安卓版一样：先一小块一小块放好，再整份交一次，由网站核对。每块都记账，断了从那一块接。
+            if part.size > Self.block {
+                for index in take.block..<(part.size + Self.block - 1) / Self.block {
+                    let start = bytes.startIndex + index * Self.block
+                    _ = try await site.call("PUT", path + "/parts/\(index)", pass: pass, bytes: Data(bytes[start..<min(start + Self.block, bytes.endIndex)]), headers: headers)
+                    _ = try current(take.id, deleting: false)
+                    try store.update(take.id) { $0.block = index + 1 }
+                }
+                headers["X-Audio-Staged"] = "1"
+            }
+            // 日记是收到就转文字，网站最多要三分钟才回话。
+            let receipt = try await site.call("PUT", path, pass: pass, file: file, headers: headers, patience: 200)
             // 只认写得清清楚楚的回执：就是这一段，起止都对，已经处理完。
             guard receipt.text("id") == take.id, receipt.list("segments").contains(where: { Self.matches($0, part, number) }) else {
                 throw URLError(.cannotParseResponse)
             }
         } catch let refusal as Refusal where refusal.code == "AUDIO_INCOMPLETE" {
-            // 网站少了前面的段：看它实际有几段，从那里补。
+            // 网站少了前面的段，或者这一段的小块没齐：看它实际有几段，从那里从头补。
+            try store.update(take.id) { $0.block = 0 }
             let remote = try await site.call("GET", "/recordings/" + take.id, pass: pass).list("segments")
             let have = take.parts.indices.prefix { index in remote.contains { Self.matches($0, take.parts[index], index + 1) } }.count
             if have < take.sent { try store.update(take.id) { $0.sent = have } }
             throw refusal
         }
     }
+
+    /// 网站定的小块大小。
+    static let block = 65_536
 
     private static func matches(_ segment: Reply, _ part: Take.Part, _ number: Int) -> Bool {
         segment.number("seq") == number && ["done", "failed"].contains(segment.text("status"))

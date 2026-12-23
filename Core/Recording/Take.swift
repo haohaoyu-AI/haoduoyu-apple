@@ -38,6 +38,8 @@ struct Take: Equatable, Sendable {
     var created = false
     var version = 1
     var sent = 0
+    /// 正在传的那一段，已经放好几小块。
+    var block = 0
     var uploaded = 0
     var attempt = 0
     /// 最早什么时候再试，毫秒时间戳。
@@ -59,7 +61,7 @@ struct Take: Equatable, Sendable {
 extension Take: Codable {
     private enum Key: String, CodingKey {
         case id, owner, title, startedAt, businessDay, mode, parts, saved, ended, finishing, deferred, tip, error, attempted, created, version,
-             sent, uploaded, attempt, next, retry, blocked, site, label, status, deleting, deleteVersion
+             sent, block, uploaded, attempt, next, retry, blocked, site, label, status, deleting, deleteVersion
     }
 
     init(from decoder: any Decoder) throws {
@@ -81,6 +83,7 @@ extension Take: Codable {
         created = try row.decodeIfPresent(Bool.self, forKey: .created) ?? false
         version = try row.decodeIfPresent(Int.self, forKey: .version) ?? 1
         sent = try row.decodeIfPresent(Int.self, forKey: .sent) ?? 0
+        block = try row.decodeIfPresent(Int.self, forKey: .block) ?? 0
         uploaded = try row.decodeIfPresent(Int.self, forKey: .uploaded) ?? 0
         attempt = try row.decodeIfPresent(Int.self, forKey: .attempt) ?? 0
         next = try row.decodeIfPresent(Int.self, forKey: .next) ?? 0
@@ -112,6 +115,7 @@ extension Take: Codable {
         try row.encode(created, forKey: .created)
         try row.encode(version, forKey: .version)
         try row.encode(sent, forKey: .sent)
+        try row.encode(block, forKey: .block)
         try row.encode(uploaded, forKey: .uploaded)
         try row.encode(attempt, forKey: .attempt)
         try row.encode(next, forKey: .next)

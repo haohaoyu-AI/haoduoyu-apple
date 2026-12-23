@@ -3,9 +3,9 @@ import AVFAudio
 /// 声音从哪里来。平时是麦克风，测试版可以换成合成的声音。
 @MainActor
 protocol SoundSource: AnyObject {
-    /// 声音没了，给人看的原因。
-    var onLoss: (String) -> Void { get set }
-    /// 打断结束，系统说可以接着录。
+    /// 声音没了：给人看的原因，以及过后会不会还回来。
+    var onLoss: (String, Bool) -> Void { get set }
+    /// 打断结束，可以接着录了。停着的时候也会叫。
     var onReturn: () -> Void { get set }
     func start(_ hear: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws
     /// 声音还是没来时，重新接一次。
@@ -16,19 +16,21 @@ protocol SoundSource: AnyObject {
 /// iPhone 的麦克风。锁屏、切走都接着录，插拔耳机自动接上，被来电打断就如实上报。
 @MainActor
 final class Microphone: SoundSource {
-    static let interrupted = "被来电或别的录音打断，结束后点「继续」。"
+    static let interrupted = "被通话或其他应用打断了，结束后会自动接着录。"
     static let unplugged = "麦克风已断开，请检查设备后继续。"
 
-    var onLoss: (String) -> Void = { _ in }
+    var onLoss: (String, Bool) -> Void = { _, _ in }
     var onReturn: () -> Void = {}
 
     private var engine = AVAudioEngine()
     private var hear: (@Sendable (AVAudioPCMBuffer) -> Void)?
-    private var watching: [any NSObjectProtocol] = []
+    /// 系统把声音收走了，还没还回来。
+    private var taken = false
+
+    init() { watch() }
 
     func start(_ hear: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws {
         self.hear = hear
-        watch()
         do {
             try open(mixing: true)
         } catch {
@@ -38,22 +40,21 @@ final class Microphone: SoundSource {
                 throw error
             }
         }
+        taken = false
     }
 
     func reconnect() throws {
         guard hear != nil else { return }
-        engine.stop()
         try AVAudioSession.sharedInstance().setActive(true)
         try connect()
     }
 
     func stop() {
         hear = nil
-        watching.forEach { NotificationCenter.default.removeObserver($0) }
-        watching = []
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        // 被打断时不能说“我用完了”，说了系统就不会再告诉我们打断结束。
+        if !taken { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
     }
 
     private func open(mixing: Bool) throws {
@@ -69,9 +70,16 @@ final class Microphone: SoundSource {
     }
 
     private func connect() throws {
+        // 每次都用新的引擎：有的手机打完电话，旧引擎看着在跑，却再也收不到声音。旧的过一会儿再放手，正在收尾时放手会卡死。
+        let old = engine
+        old.stop()
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            _ = old
+        }
+        engine = AVAudioEngine()
         let input = engine.inputNode, format = input.outputFormat(forBus: 0)
         guard let hear, let resampler = Resampler(from: format) else { throw TakeStore.Problem(text: Self.unplugged) }
-        input.removeTap(onBus: 0)
         input.installTap(onBus: 0, bufferSize: 4096, format: format, block: Self.tap(resampler, hear))
         engine.prepare()
         try engine.start()
@@ -82,32 +90,40 @@ final class Microphone: SoundSource {
         { sound, _ in if let ready = resampler.convert(sound) { hear(ready) } }
     }
 
+    // MARK: 系统来的消息
+
     private func watch() {
-        guard watching.isEmpty else { return }
         listen(AVAudioSession.interruptionNotification) { microphone, info in
             guard let kind = (info[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init) else { return }
-            if kind == .began { return microphone.onLoss(Self.interrupted) }
-            let options = AVAudioSession.InterruptionOptions(rawValue: info[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0)
-            if options.contains(.shouldResume) { microphone.onReturn() }
+            if kind == .began {
+                guard microphone.hear != nil else { return }
+                microphone.taken = true
+                microphone.onLoss(Self.interrupted, true)
+            } else {
+                // 系统不建议接着录的（比如人自己去放了音乐）也试：能混音，不会打断别人。
+                microphone.taken = false
+                microphone.onReturn()
+            }
         }
         listen(AVAudioSession.mediaServicesWereResetNotification) { microphone, _ in
             // 旧的引擎已经废了。苹果要求等人来点，不能自己接着录。
             microphone.engine = AVAudioEngine()
-            microphone.onLoss("手机的声音服务重启了，请点「继续」。")
+            microphone.onLoss("手机的声音服务重启了，请点「继续」。", false)
         }
-        // 插拔耳机、换音箱：引擎会自己停，换成新格式再接上。
+        // 插拔耳机、换音箱：引擎会自己停，按新格式再接上。没停的不用管。
         listen(.AVAudioEngineConfigurationChange) { microphone, _ in
-            guard microphone.hear != nil else { return }
-            do { try microphone.reconnect() } catch { microphone.onLoss(Self.unplugged) }
+            guard microphone.hear != nil, !microphone.taken, !microphone.engine.isRunning else { return }
+            do { try microphone.reconnect() } catch { microphone.onLoss(Self.unplugged, false) }
         }
     }
 
+    /// 整个 App 只有一个麦克风，一直听着，不用收走。
     private func listen(_ name: Notification.Name, _ react: @escaping @MainActor (Microphone, [String: any Sendable]) -> Void) {
-        watching.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+        _ = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
             var info: [String: any Sendable] = [:]
             for case let (key as String, value as UInt) in note.userInfo ?? [:] { info[key] = value }
             let facts = info
             MainActor.assumeIsolated { if let self { react(self, facts) } }
-        })
+        }
     }
 }

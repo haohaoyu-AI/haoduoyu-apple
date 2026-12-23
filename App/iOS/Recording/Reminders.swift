@@ -1,9 +1,13 @@
 import UserNotifications
 
-/// 录音意外停了要让人知道：手机多半在口袋里。隔一分钟提醒一次，共三次。
+/// 录音意外停了要让人知道：手机多半在口袋里。
 @MainActor
 final class Reminders {
-    private static let ids = (1...3).map { "recording-interrupted-\($0)" }
+    private static let guardID = "recording-watchdog", silentID = "recording-silent"
+    /// 马上一次，之后隔 3、10、30 分钟。一个长电话不会把提醒都用光。
+    private static let waits = [1.0, 180, 600, 1800]
+    private static let ids = waits.indices.map { "recording-interrupted-\($0)" }
+    private static let stopped = ("长录音已暂停", "录音中断了，点此返回按「继续」。")
 
     /// 第一次录音时问一次。不给也能录，只是停了没法提醒。
     func ask() async { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
@@ -11,17 +15,24 @@ final class Reminders {
     func allowed() async -> Bool { await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized }
 
     func interrupted() {
-        for (index, id) in Self.ids.enumerated() {
-            send(id, "长录音已暂停", "录音中断了，点此返回按「继续」。", after: 1 + Double(index) * 60)
-        }
+        for (id, wait) in zip(Self.ids, Self.waits) { send(id, Self.stopped.0, Self.stopped.1, after: wait) }
     }
+
+    /// 录着的时候每分钟叫一次，把两分半后的提醒往后推。App 被系统杀了、卡死了，没人来推，它就会响。
+    func keepGuard() { send(Self.guardID, Self.stopped.0, Self.stopped.1, after: 150) }
+
+    func silent() { send(Self.silentID, "麦克风没有收到声音", "录音还在继续，但可能没录到。点此返回检查。", after: 1) }
+
+    func heardAgain() { remove([Self.silentID]) }
 
     func say(_ text: String) { send("recording-note", "好多鱼录音", text, after: 1) }
 
-    func cancel() {
+    func cancel() { remove(Self.ids + [Self.guardID, Self.silentID]) }
+
+    private func remove(_ ids: [String]) {
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: Self.ids)
-        center.removeDeliveredNotifications(withIdentifiers: Self.ids)
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+        center.removeDeliveredNotifications(withIdentifiers: ids)
     }
 
     private func send(_ id: String, _ title: String, _ text: String, after seconds: Double) {
@@ -29,6 +40,7 @@ final class Reminders {
         content.title = title
         content.body = text
         content.sound = .default
+        content.interruptionLevel = .timeSensitive
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)))
     }
 }

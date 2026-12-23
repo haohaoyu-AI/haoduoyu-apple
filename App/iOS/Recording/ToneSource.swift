@@ -4,12 +4,26 @@ import AVFAudio
 /// 只编进测试版。云端没有麦克风，用一段合成的声音代替；speed 是几倍速，几秒钟就能录出好几段。
 @MainActor
 final class ToneSource: SoundSource {
-    var onLoss: (String) -> Void = { _ in }
+    var onLoss: (String, Bool) -> Void = { _, _ in }
     var onReturn: () -> Void = {}
     private let speed: Int
     private var playing: Task<Void, Never>?
 
-    init(speed: Int) { self.speed = max(1, speed) }
+    init(speed: Int) {
+        self.speed = max(1, speed)
+        // 测试脚本放一个叫 interrupt 的文件当作来电，拿走就是挂断。
+        let call = URL.documentsDirectory.appending(path: "probe/interrupt").path
+        Task { [weak self] in
+            var ringing = false
+            while let self {
+                let now = FileManager.default.fileExists(atPath: call)
+                if now, !ringing { onLoss(Microphone.interrupted, true) }
+                if !now, ringing { onReturn() }
+                ringing = now
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+        }
+    }
 
     func start(_ hear: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws {
         let speed = speed

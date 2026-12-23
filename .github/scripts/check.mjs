@@ -1,7 +1,7 @@
 // 在云端 Mac 上打开测试版外壳，走一遍：没网、登录、关掉重开、断网重开、恢复联网。iPhone 上再走一遍录音。
 // 用法：node check.mjs ios <App 路径>，或 node check.mjs macos <App 路径>
 import {execFile, spawn} from 'node:child_process';
-import {appendFile, copyFile, mkdir, readdir, readFile, rename, writeFile} from 'node:fs/promises';
+import {appendFile, copyFile, mkdir, readdir, readFile, rename, rm, writeFile} from 'node:fs/promises';
 import {connect} from 'node:net';
 import {loadavg} from 'node:os';
 import {join, resolve} from 'node:path';
@@ -76,6 +76,8 @@ function phoneDriver({udid, label}, shots) {
     },
     recording: (id, name) => join(data, 'Library/Application Support/Recordings', id, name),
     owner: () => readFile(join(data, 'Library/Application Support/Recordings/owner'), 'utf8'),
+    /** 假装来电，或者挂断。合成的声音认这个文件。 */
+    call: ringing => ringing ? writeFile(join(data, 'Documents/probe/interrupt'), '') : rm(join(data, 'Documents/probe/interrupt')),
     leave: () => simctl('launch', udid, 'com.apple.Preferences'),
     back: () => simctl('launch', udid, BUNDLE),
     /** App 存给小组件的那一份。没登录就是空的。 */
@@ -204,17 +206,18 @@ async function walk(stage) {
   const look = async () => { try { state = await device.read(stage.name); } catch { /* 还没写出来 */ } };
   const asExpected = () => Boolean(state && stage.expect(state));
   const served = () => stage.also?.(site.calls.slice(before)) ?? true;
-  try {
-    await device.launch({HDY_TEST_SITE_ORIGIN: (stage.origin ?? origin) + '/', HDY_PROBE: stage.name,
-      ...(stage.sound ? {HDY_FAKE_SOUND: stage.sound} : {}),
-      ...(stage.signIn ? {HDY_TEST_USER: site.username, HDY_TEST_PASSWORD: site.password} : {})});
-  } catch (error) { broken = 'App 没能打开：' + oneLine(error); }
+  const launch = () => device.launch({HDY_TEST_SITE_ORIGIN: (stage.origin ?? origin) + '/', HDY_PROBE: stage.name,
+    ...(stage.sound ? {HDY_FAKE_SOUND: stage.sound} : {}),
+    ...(stage.signIn ? {HDY_TEST_USER: site.username, HDY_TEST_PASSWORD: site.password} : {})});
+  try { await launch(); } catch (error) { broken = 'App 没能打开：' + oneLine(error); }
   for (const end = Date.now() + patience; !broken && Date.now() < end; await sleep(500)) {
     await look();
     if (asExpected() && (stage.act || served() === true)) break;
   }
   if (!broken && stage.act && asExpected()) {
-    try { await stage.act({ask, until, device, site, picture: device.picture}); } catch (error) { broken = oneLine(error); }
+    // 直接杀掉再打开，和被系统关掉、没电是一回事。
+    const relaunch = async () => { await device.quit(false); await launch(); };
+    try { await stage.act({ask, until, device, site, relaunch, picture: device.picture}); } catch (error) { broken = oneLine(error); }
   }
   if (!broken && asExpected()) {
     // 等登录凭证和离线数据写进磁盘，再看一眼：中途退出、跳回登录框、换成“连不上”的，都不算通过。

@@ -267,7 +267,7 @@ final class TodayTests: XCTestCase {
 
     // MARK: 专注
 
-    private func session(_ today: Today) async throws -> FocusSession {
+    private func focusing(_ today: Today) async throws -> FocusSession {
         let content = await today.state.content
         return try XCTUnwrap(content?.focus)
     }
@@ -275,14 +275,14 @@ final class TodayTests: XCTestCase {
     func testFocusFromStartToFinish() async throws {
         let today = try await signedIn()
         await today.focus(.start, epoch: 1)
-        var session = try await session(today)
+        var session = try await focusing(today)
         XCTAssertTrue(session.running)
         XCTAssertNil(session.planned)
         await today.focus(.pause, session: session.id, version: session.version, epoch: 1)
-        session = try await session(today)
+        session = try await focusing(today)
         XCTAssertFalse(session.running)
         await today.focus(.resume, session: session.id, version: session.version, epoch: 1)
-        session = try await session(today)
+        session = try await focusing(today)
         XCTAssertTrue(session.running)
         await today.focus(.finish, session: session.id, version: session.version, epoch: 1)
         let after = await today.state.content

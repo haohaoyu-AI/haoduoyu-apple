@@ -18,6 +18,8 @@ final class WebShell: NSObject {
     @ObservationIgnored var downloads: [ObjectIdentifier: URL] = [:]
     /// 网页打开好了。每次整页打开都会叫一次。
     @ObservationIgnored var loaded: () -> Void = {}
+    /// App 自己正在录音。这时网页要用麦克风一律不给。
+    @ObservationIgnored var microphoneTaken: () -> Bool = { false }
     /// 第一次打开哪一页。
     @ObservationIgnored private var first = Site.home
 

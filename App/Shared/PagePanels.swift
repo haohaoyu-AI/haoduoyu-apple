@@ -24,7 +24,7 @@ extension WebShell: WKUIDelegate {
     /// 系统问过一次“允许使用麦克风”就够了，网页不再另问一遍。别的网站和摄像头一律不给。
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
                  type: WKMediaCaptureType) async -> WKPermissionDecision {
-        guard type == .microphone, frame.isMainFrame, let page = webView.url, Site.owns(page) else { return .deny }
+        guard type == .microphone, frame.isMainFrame, !microphoneTaken(), let page = webView.url, Site.owns(page) else { return .deny }
         return .grant
     }
 

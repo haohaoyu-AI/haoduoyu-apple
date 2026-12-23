@@ -14,6 +14,8 @@ final class Uploads {
     private(set) var online = true
     /// 有一条往前走了一步。
     var changed: () -> Void = {}
+    /// 正在传的那一条。
+    private(set) var sending: String?
     private var timer: Task<Void, Never>?
     private var holding = UIBackgroundTaskIdentifier.invalid
     private var carried: BGContinuedProcessingTask?
@@ -23,9 +25,9 @@ final class Uploads {
     init(store: TakeStore, cookie: @escaping @Sendable () async -> String?) {
         let relay = Relay()
         self.store = store
-        uploader = Uploader(store: store, site: SiteClient(origin: Site.origin.absoluteString), cookie: cookie) {
-            Task { @MainActor in relay.uploads?.stepped() }
-        }
+        uploader = Uploader(store: store, site: SiteClient(origin: Site.origin.absoluteString), cookie: cookie, changed: { id in
+            Task { @MainActor in relay.uploads?.stepped(id) }
+        })
         relay.uploads = self
         monitor.pathUpdateHandler = { path in
             let online = path.status == .satisfied
@@ -118,7 +120,10 @@ final class Uploads {
         }
     }
 
-    private func stepped() {
+    private func stepped(_ id: String?) {
+        sending = id
+        // 正开着 App 传的时候别自动锁屏，锁了就传不快了。
+        UIApplication.shared.isIdleTimerDisabled = id != nil
         if let carried {
             carried.progress.completedUnitCount = Int64(max(0, load - remaining))
             carried.updateTitle("上传录音", subtitle: "还剩 \(max(1, remaining / 60_000)) 分钟的录音")

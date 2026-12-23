@@ -161,8 +161,80 @@ final class UploaderTests: FolderTestCase {
         await makeUploader().wake()
         XCTAssertEqual(site.log, ["GET /auth/me", "GET /recordings/enabled"])
         XCTAssertEqual(site.rows.count, 0)
-        XCTAssertEqual(store.read(id)?.blocked, true)
         XCTAssertTrue(FileManager.default.fileExists(atPath: store.audio(id, 1).path))
+
+        // 原来的人登录回来，不用点什么，自己接着传。
+        site.scope = FakeSite.scope
+        await makeUploader().signedIn()
+        XCTAssertEqual(store.read(id)?.site, true)
+    }
+
+    // MARK: 大文件分小块
+
+    func testAFullPartGoesInBlocksAndResumesAtTheMissingOne() async throws {
+        try put(id, seconds: [40])
+        let size = try XCTUnwrap(store.read(id)?.parts.first?.size), count = (size + 65_535) / 65_536
+        XCTAssertGreaterThan(count, 2)
+        site.trouble = { $0.hasSuffix("/parts/1") ? (503, "", nil) : nil }
+        await makeUploader().wake()
+        XCTAssertEqual(store.read(id)?.block, 1)
+
+        site.trouble = { _ in nil }
+        clock.withLock { $0 += 60_000 }
+        await makeUploader().wake()
+        XCTAssertEqual(site.log.filter { $0.hasSuffix("/parts/0") }.count, 1, "放好的小块不重传")
+        XCTAssertEqual(site.log.filter { $0.hasSuffix("/parts/1") }.count, 2)
+        XCTAssertEqual(site.log.filter { $0 == "PUT /recordings/\(id)/segments/1" }.count, 1)
+        XCTAssertEqual(site.rows[id]?.segments.first?.bytes, size)
+        XCTAssertEqual(store.read(id)?.site, true)
+        XCTAssertEqual(store.read(id)?.block, 0)
+    }
+
+    func testBlocksTheSiteLostAreSentAgain() async throws {
+        try put(id, seconds: [40])
+        let site = self.site!, id = self.id
+        site.before = { if $0 == "PUT /recordings/\(id)/segments/1" { site.rows[id]?.blocks["1/0"] = nil } }
+        await makeUploader().wake()
+        XCTAssertEqual(store.read(id)?.block, 0)
+        site.before = { _ in }
+        clock.withLock { $0 += 60_000 }
+        await makeUploader().wake()
+        XCTAssertEqual(store.read(id)?.site, true)
+    }
+
+    // MARK: 网站不收的几种情形
+
+    func testAHotelLoginPageIsNotARefusal() async throws {
+        try put(id, seconds: [2])
+        site.hotel = true
+        await makeUploader().wake()
+        XCTAssertEqual(store.read(id)?.blocked, false)
+        XCTAssertEqual(store.read(id)?.error, "上传未完成，稍后自动重试")
+    }
+
+    func testRecordingsSwitchedOffAtTheSiteAreAskedAgainInAnHour() async throws {
+        try put(id, seconds: [2])
+        site.paused = true
+        await makeUploader().wake()
+        let take = try XCTUnwrap(store.read(id))
+        XCTAssertFalse(take.blocked)
+        XCTAssertEqual(take.next, clock.withLock { $0 } + 3_600_000)
+        XCTAssertEqual(site.log, ["GET /auth/me", "GET /recordings/enabled"])
+    }
+
+    func testARecordingRemovedForGoodAtTheSite() async throws {
+        try put(id, seconds: [2])
+        let uploader = makeUploader()
+        await uploader.wake()
+        site.rows[id] = nil
+        clock.withLock { $0 += 3_600_001 }
+        await uploader.wake()
+        XCTAssertEqual(store.read(id)?.error, "网站已删除，请在最近删除找回或确认删除手机原声")
+        XCTAssertEqual(store.read(id)?.blocked, true)
+        // 人确认不要了：网站也没有，直接清掉手机里的。
+        try store.requestDelete(id, version: 1)
+        await uploader.wake()
+        XCTAssertNil(store.read(id))
     }
 
     func testSigningOutInTheMiddleStopsAtOnce() async throws {

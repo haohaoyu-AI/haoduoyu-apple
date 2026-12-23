@@ -54,6 +54,7 @@ final class PhoneApp {
         shell.loaded = { [weak self] in
             self?.loaded = true
             self?.checkLogin()
+            self?.recording?.pageLoaded()
         }
     }
 

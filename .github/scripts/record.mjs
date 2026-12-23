@@ -12,7 +12,9 @@ const must = (fine, otherwise) => { if (!fine) throw new Error(otherwise); };
 const tap = selector => `const button = document.querySelector(${JSON.stringify(selector)}); button?.click(); return Boolean(button);`;
 const look = `const bar = document.querySelector('#phone-pause'), read = selector => bar?.querySelector(selector)?.textContent ?? '';
   return {open: Boolean(bar), seconds: read('strong').split(':').reduce((sum, part) => sum * 60 + Number(part), 0), tip: read('span'),
-    button: read('[data-phone=pause]'), choice: document.querySelector('#phone-choice')?.innerText ?? '', login: Boolean(document.querySelector('#login-form'))};`;
+    button: read('[data-phone=pause]'), choice: document.querySelector('#phone-choice')?.innerText ?? '', login: Boolean(document.querySelector('#login-form')),
+    look: bar ? {clock: getComputedStyle(bar.querySelector(':scope > strong')).fontSize, header: getComputedStyle(bar.querySelector('header')).display,
+      key: getComputedStyle(bar.querySelector('[data-phone=pause]')).width, top: bar.querySelector('header').getBoundingClientRect().top} : null};`;
 const command = (action, id) => `window.HaoduoyuVoicePort.postMessage(JSON.stringify({type: 'lecture', action: '${action}', id: '${id}'})); return true;`;
 
 async function start({ask, until}) {
@@ -73,6 +75,9 @@ export const recordingStages = [
     async act(tools) {
       const {ask, until, picture, device} = tools;
       await start(tools);
+      // 网站的安全设置会丢掉写在标签里的样式，这里确认排版真的生效了，也没钻到状态栏底下。
+      const {look: seen} = await ask(look);
+      must(seen.clock === '42px' && seen.header === 'flex' && seen.key === '68px' && seen.top > 40, '录音界面的排版没生效：' + JSON.stringify(seen));
       await recorded(tools, 320);
       await picture('6-record-running');
       await ask(tap('[data-phone=pause]'));
@@ -88,7 +93,35 @@ export const recordingStages = [
       must(take.ended && take.mode === 'pick' && take.parts.length >= 3, '手机里存的不对：' + JSON.stringify(take));
       must(take.parts.reduce((sum, part) => sum + part.duration, 0) === take.saved, '分段时长加起来对不上');
     }},
-  {name: '7-classify', after: '6-record', title: '没选类别就关掉：重开接着问，选了才上传，网站收到的和原声一样，归档后手机里的才删', sound: 20,
+  {name: '6-interrupted', after: '6-record', title: '来电打断：停下并写明原因，挂断后自己接着录；录着被系统杀掉，重开接得上', sound: 20,
+    async act(tools) {
+      const {ask, until, picture, device, relaunch} = tools;
+      // 上一步那条还在问要存成什么，先放一边。
+      await until('稍后归类', () => ask(tap('[data-phone=later]')));
+      await start(tools);
+      await recorded(tools, 60);
+      await device.call(true);
+      const stopped = await until('停下来', async () => { const now = await ask(look); return now.button === '继续' && now; });
+      must(stopped.tip.includes('被通话或其他应用打断了'), '没写明原因：' + stopped.tip);
+      await picture('6-interrupted');
+      await device.call(false);
+      await until('自己接着录', async () => { const now = await ask(look); return now.button === '暂停' && now.seconds > stopped.seconds + 60; });
+      const before = (await device.takes()).find(take => !take.ended);
+      await relaunch();
+      const again = await until('重开以后停在那里', async () => { const now = await ask(look); return now.button === '继续' && now; });
+      must(again.tip.includes('上次中断，已保留录音'), '没写明原因：' + again.tip);
+      must(again.seconds > stopped.seconds + 60, `被杀以后丢了一大截：${stopped.seconds} 秒之后又录过，重开只剩 ${again.seconds} 秒`);
+      await ask(tap('[data-phone=pause]'));
+      await recorded(tools, again.seconds + 60);
+      await ask(tap('[data-phone=cancel-take]'));
+      await until('问是不是不要', async () => (await ask(look)).choice.includes('不要这段？'));
+      await ask(tap('[data-phone=discard]'));
+      await until('删掉', async () => !(await device.takes()).some(take => take.id === before.id));
+      await until('点归类', () => ask(`document.querySelector('.library-link')?.click(); await new Promise(done => setTimeout(done, 1500));
+        const button = document.querySelector('#phone-uploads [data-phone=classify]'); button?.click(); return Boolean(button);`));
+      await until('又问要存成什么', async () => (await ask(look)).choice.includes('录好了'));
+    }},
+  {name: '7-classify', after: '6-interrupted', title: '没选类别就关掉：重开接着问，选了才上传，网站收到的和原声一样，归档后手机里的才删', sound: 20,
     async act(tools) {
       const {ask, until, picture, device, site} = tools;
       await until('重开以后接着问', async () => (await ask(look)).choice.includes('录好了'));

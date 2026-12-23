@@ -1,5 +1,5 @@
-// 录音界面，沿用安卓版 shell-recorder.js 的写法和规矩：网页只管显示和收手势，麦克风、时钟、文件和上传都归 App。
-// 网站绑定录音授权时会带上现在是谁；不是同一个人的内容，一个字都不显示。
+// 录音界面。网页只管显示和收手势，麦克风、时钟、文件和上传都归 App。
+// 移植自安卓 5.4.0 的 shell-recorder.js。和安卓不一样的地方都标了「iOS」，别的行为要保持一致。
 (() => {
   const port = window.HaoduoyuVoicePort;
   if (!port || window !== top) return;
@@ -10,14 +10,30 @@
   let lastToggle, cancelId, collapsed = false, levelAt = -Infinity;
   const closedSilent = new Set(); // Takes without sound that Back put aside until the next page load.
   const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  // 现在登录的是谁。对不上的一个字都不显示，也不发命令。
   window.__recordingOwner = () => {
     try {
       const me = JSON.parse(localStorage.getItem('haoduoyu.session.v1'))?.me;
-      return me?.login === true ? me.recordingScope : '';
+      return me?.login === true && /^[0-9a-f]{64}$/.test(me.recordingScope || '') ? me.recordingScope : '';
     } catch { return ''; }
   };
+  // iOS：网站的 CSP 是 style-src 'self'，写在 HTML 里的 style="" 会被浏览器丢掉。样式一律用 CSSOM 设。
+  const dress = (root, styles) => {
+    for (const [selector, css] of Object.entries(styles))
+      for (const node of root.querySelectorAll(selector)) node.style.cssText = css;
+  };
+
+  // iOS：全屏录音页或选类别的面板开着时，App 关掉左缘侧滑返回，不让底下的网页自己换页。
+  let overlayOpen = false;
+  function tellOverlay() {
+    const now = Boolean(find('#phone-choice,#phone-remove') || (take && !collapsed && find('#phone-pause')));
+    if (now === overlayOpen) return;
+    overlayOpen = now;
+    command('overlay', {open:now});
+  }
   const clock = ms => new Date(ms).toISOString().slice(ms >= 3600000 ? 11 : 14, 19);
   const put = (element, text) => { if (element && element.textContent !== text) element.textContent = text; };
+  const TOP = 'calc(18px + env(safe-area-inset-top))'; // iOS：网页画到了状态栏下面，要自己让开。
   function paint() {
     const button = find('.nav-record');
     if (!take) return;
@@ -39,36 +55,46 @@
       bar = document.createElement('div');
       bar.id = 'phone-pause';
       bar.className = 'card';
-      bar.style.cssText = 'position:fixed;z-index:9999;inset:0;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;padding:18px 20px calc(22px + env(safe-area-inset-bottom));border-radius:0;background:var(--bg,#fffcf6);color:var(--text,#282725);text-align:center';
-      bar.innerHTML = '<header style="display:flex;align-items:center;justify-content:space-between">' +
-        '<button class="btn" data-phone="collapse">收起</button><b>新录音</b>' +
+      bar.style.cssText = 'position:fixed;z-index:9999;inset:0;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;padding:' + TOP +
+        ' 20px calc(22px + env(safe-area-inset-bottom));border-radius:0;background:var(--bg,#fffcf6);color:var(--text,#282725);text-align:center';
+      // 元素的先后和 id 不能改：网站 mobile.css 按 #phone-pause > header、strong、span、div:last-child 排版。
+      bar.innerHTML = '<header><button class="btn" data-phone="collapse">收起</button><b>新录音</b>' +
         '<button class="btn" data-phone="captions" aria-controls="phone-words" aria-expanded="true"></button></header>' +
-        '<div style="flex:1;min-height:0;overflow:hidden">' +
-        '<div id="phone-words" style="height:100%;max-height:40vh;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;text-align:left;font-size:19px;line-height:1.85"></div></div>' +
+        '<div><div id="phone-words"></div></div>' +
         '<button class="btn" data-phone="retry-captions">重试转写</button>' +
-        '<div id="phone-level" aria-hidden="true" style="display:flex;justify-content:center;align-items:center;gap:3px;height:20px;color:#db673b">' +
-        '<i></i>'.repeat(21) + '</div>' +
-        '<strong style="font:500 42px/1.1 monospace"></strong><span style="font-size:13px"></span>' +
-        '<div style="display:flex;justify-content:space-between;align-items:center">' +
-        '<button class="btn" data-phone="cancel-take">取消</button>' +
-        '<button class="btn" style="border-radius:50%;width:68px;height:68px;background:#c64e2a;color:white" data-phone="pause"></button>' +
+        '<div id="phone-level" aria-hidden="true">' + '<i></i>'.repeat(21) + '</div>' +
+        '<strong></strong><span></span>' +
+        '<div><button class="btn" data-phone="cancel-take">取消</button>' +
+        '<button class="btn" data-phone="pause"></button>' +
         '<button class="btn" data-phone="finish">完成</button></div>';
-      bar.querySelector('#phone-level').style.contain = 'content';
-      for (const line of bar.querySelectorAll('#phone-level i'))
-        line.style.cssText = 'width:3px;height:2px;background:currentColor;border-radius:2px;transition:' +
-          (calm?.matches ? 'none' : 'height .12s linear');
+      dress(bar, {
+        'header': 'display:flex;align-items:center;justify-content:space-between',
+        ':scope > div:nth-of-type(1)': 'flex:1;min-height:0;overflow:hidden',
+        '#phone-words': 'height:100%;max-height:40vh;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;text-align:left;font-size:19px;line-height:1.85',
+        '#phone-level': 'display:flex;justify-content:center;align-items:center;gap:3px;height:20px;color:#db673b;contain:content',
+        '#phone-level i': 'width:3px;height:2px;background:currentColor;border-radius:2px;transition:' + (calm?.matches ? 'none' : 'height .12s linear'),
+        ':scope > strong': 'font:500 42px/1.1 ui-monospace,monospace',
+        ':scope > span': 'font-size:13px',
+        ':scope > div:last-child': 'display:flex;justify-content:space-between;align-items:center',
+        '[data-phone=pause]': 'border-radius:50%;width:68px;height:68px;padding:0;background:#c64e2a;color:white',
+      });
+      // iOS：手指在录音页上拖动时，底下的网页不跟着滚。只有字幕那一块可以滚。
+      bar.addEventListener('touchmove', event => {
+        if (!event.target.closest('.live-cap-window,#phone-words')) event.preventDefault();
+      }, {passive:false});
       document.body.append(bar);
     }
     bar.style.display = collapsed ? 'none' : 'flex';
-    put(bar.querySelector('strong'), clock(take.duration_ms));
-    put(bar.querySelector('span'), take.tip || (take.mode === 'pick' && navigator.onLine === false
+    put(bar.querySelector(':scope > strong'), clock(take.duration_ms));
+    put(bar.querySelector(':scope > span'), take.tip || (take.mode === 'pick' && navigator.onLine === false
       ? '原声先存手机，选好类别并联网后才上传。' : take.paused ? '已存手机' : '可锁屏录音'));
     // Between pushes from the phone, or when it cannot push, one step per snapshot as before.
     if (take.paused || take.finishing || performance.now() - levelAt > 300) paintLevel(bar);
     const pause = bar.querySelector('[data-phone=pause]');
     put(pause, take.paused ? '继续' : '暂停');
     pause.disabled = take.finishing;
-    paintWords(bar);
+    paintWords(bar);
+    tellOverlay();
   }
   function paintLevel(bar) {
     const bars = bar.querySelector('#phone-level').children;
@@ -80,17 +106,22 @@
     bars[bars.length - 1].style.height = Math.min(20, 2 + Math.sqrt(take.level || 0) / 2) + 'px';
   }
   function paintWords(bar) {
-    const toggle = bar.querySelector('[data-phone=captions]');
+    const toggle = bar.querySelector('[data-phone=captions]'), retry = bar.querySelector('[data-phone=retry-captions]');
     const words = bar.querySelector('#phone-words');
+    // iOS：App 没有本机字幕时 captions 是 null。不给收起文字的开关，只说一句录完会怎样。
+    toggle.style.visibility = take.captions ? '' : 'hidden';
+    if (!take.captions) {
+      retry.style.display = 'none';
+      put(words, take.paused ? '已暂停' : '原声正在录。录完选好种类，网站会转成文字。');
+      return;
+    }
     put(toggle, words.hidden ? '展开文字' : '收起文字');
     toggle.setAttribute('aria-expanded', String(!words.hidden));
-    bar.querySelector('[data-phone=retry-captions]').style.display =
-      words.hidden || take.paused || take.finishing || !(take.captions?.unavailable || take.captions?.unheard) ? 'none' : '';
-    const text = take.captions?.text || '';
-    const message = take.paused ? '已暂停' : !take.captions
-      ? '原声正在录。录完选好种类，网站会转成文字。' : take.captions.unavailable
-      ? '本机暂无法实时转写，原声继续录制' : take.captions?.recovering
-      ? '正在恢复转写，原声继续录制' : take.captions?.unheard
+    retry.style.display = words.hidden || take.paused || take.finishing || !(take.captions.unavailable || take.captions.unheard) ? 'none' : '';
+    const text = take.captions.text || '';
+    const message = take.paused ? '已暂停' : take.captions.unavailable
+      ? '本机暂无法实时转写，原声继续录制' : take.captions.recovering
+      ? '正在恢复转写，原声继续录制' : take.captions.unheard
       ? '还没听出新的文字，原声继续录制' : !text ? '正在听，等待本机转写…' : '';
     const follow = words.scrollHeight - words.scrollTop - words.clientHeight < 24;
     put(words, [text, message].filter(Boolean).join('\n'));
@@ -105,6 +136,7 @@
     put(button.querySelector('.nav-label'), '录音');
     button.setAttribute('aria-label', '开始录音');
   }
+
   function ask(row, dropping = false) {
     let sheet = find('#phone-choice');
     if (!sheet) {
@@ -119,14 +151,23 @@
       ? '<div class="rl-backdrop"></div><div class="rl-dialog rl-drop" role="alertdialog"><h3>不要这段？</h3><p>删除后无法找回。</p><div class="rl-actions"><button class="btn" data-phone="cancel">取消</button><button class="btn rl-solid-danger" data-phone="discard">确认丢弃</button></div></div>'
       : '<div class="rl-backdrop"></div><div class="rl-sheet rl-entry rl-after" role="dialog" aria-modal="true"><div class="rl-grab"></div>' +
         '<div class="rl-sheet-head"><h2>' + (row.saved ? '录好了 · ' + clock(row.saved) : '未录到声音') + '</h2></div>' +
-        (row.saved ? '<p class="rl-after-note">原声已存手机，选好类别并联网后才上传。</p><button class="btn" data-phone="listen">回听本机原声</button><div class="rl-kinds" style="grid-template-columns:1fr 1fr">' +
-          kinds.map(([mode,name,hint,ok]) => '<button class="rl-kind' + (mode === selected ? ' is-on' : '') +
+        (row.saved ? '<p class="rl-after-note">原声已存手机，选好类别并联网后才上传。</p>' +
+          '<button class="btn" data-phone="listen">回听本机原声</button><div class="rl-kinds rl-kinds-two">' +
+          kinds.map(([mode,name,note,ok]) => '<button class="rl-kind' + (mode === selected ? ' is-on' : '') +
             '" data-phone="kind" data-mode="' + mode + '" aria-pressed="' + (mode === selected) + '"' + (ok ? '' : ' disabled') +
-            '><b>' + name + '</b><small>' + (ok ? hint : '分段过多') + '</small></button>').join('') + '</div>' : '') +
+            '><b>' + name + '</b><small>' + (ok ? note : '分段过多') + '</small></button>').join('') + '</div>' : '') +
         '<div class="rl-after-acts"><button class="btn" data-phone="drop">丢弃</button>' +
         (row.saved ? '<button class="btn" data-phone="later">稍后归类</button><button class="btn primary" data-phone="done"' + (selected ? '' : ' disabled') + '>完成</button>' : '') + '</div></div>';
+    tellOverlay();
   }
   let pendingUploads = [], hintTimer;
+  // iOS：长录音开着麦克风时，网页不能再开一次。App 那边也会拒绝，但网页只会说成没有权限，所以先在这里说明白。
+  const media = navigator.mediaDevices, openMicrophone = media?.getUserMedia;
+  if (openMicrophone) media.getUserMedia = wanted => {
+    if (!take || take.paused) return openMicrophone.call(media, wanted);
+    hint('请先结束底栏录音');
+    return Promise.reject(new DOMException('recording', 'NotAllowedError'));
+  };
   function hint(text) {
     let box = find('#phone-record-hint');
     if (!box) {
@@ -134,16 +175,18 @@
       box.id = 'phone-record-hint';
       box.className = 'card';
       box.setAttribute('role', 'status');
-      box.style.cssText = 'position:fixed;z-index:55;bottom:calc(86px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;padding:10px 14px;pointer-events:none';
+      box.style.cssText = 'position:fixed;z-index:10001;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;padding:10px 14px;pointer-events:none';
       document.body.append(box);
     }
+    // iOS：录音页开着时放高一点，不压住暂停键。
+    box.style.bottom = 'calc(' + (take && !collapsed ? 200 : 86) + 'px + env(safe-area-inset-bottom))';
     put(box, text);
     clearTimeout(hintTimer);
     hintTimer = setTimeout(() => box.remove(), 3200);
   }
 
-  // Keep the phone's queue outside the site's list. Website 177 hardcodes
-  // phone rows as long recordings and may replace its entire list on refresh.
+  // Keep the phone's queue outside the site's list. The site treats phone rows as long recordings
+  // and may replace its entire list on refresh.
   function showUploads() {
     const body = find('#notes-recordings .rl-body');
     let panel = find('#phone-uploads');
@@ -164,21 +207,42 @@
       card.dataset.id = row.id;
       card.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;margin-bottom:8px';
       const label = document.createElement('span');
-      label.textContent = row.mode === 'pick' ? '待归类 · ' + row.business_day + ' · ' + clock(row.saved) : (row.mode === 'note' ? '随手记' : '日记') + ' · ' + row.business_day +
+      label.style.flex = '1';
+      label.textContent = row.mode === 'pick' ? '待归类 · ' + row.business_day + ' · ' + clock(row.saved) : '日记 · ' + row.business_day +
         ' · ' + clock(row.duration_ms) + ' · ' + row.status_label;
       card.append(label);
-      if (row.problem || row.mode === 'pick') {
-        const retry = document.createElement('button');
-        retry.type = 'button';
-        retry.className = 'btn';
-        retry.style.flex = 'none';
-        retry.dataset.phone = row.mode === 'pick' ? 'classify' : 'retry';
-        retry.textContent = row.mode === 'pick' ? '归类' : '重试';
-        card.append(retry);
+      const act = (name, text) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn';
+        button.style.flex = 'none';
+        button.dataset.phone = name;
+        button.textContent = text;
+        card.append(button);
+      };
+      if (row.mode === 'pick') act('classify', '归类');
+      else if (row.problem) {
+        act('retry', '重试');
+        act('remove', '删除'); // iOS：安卓在这里没有删除，网站上删掉的日记会一直留着一张卡。
       }
       panel.append(card);
     }
     body.before(panel);
+  }
+  let removing = null;
+  function askRemove(row) {
+    removing = row;
+    let sheet = find('#phone-remove');
+    if (!row) { sheet?.remove(); tellOverlay(); return; }
+    if (!sheet) {
+      sheet = document.createElement('div');
+      sheet.id = 'phone-remove';
+      document.body.append(sheet);
+    }
+    sheet.innerHTML = '<div class="rl-backdrop"></div><div class="rl-dialog rl-drop" role="alertdialog"><h3>删除这条录音？</h3><p>' +
+      (row.created ? '手机原声会删除，网站已收到的内容会在最近删除里保留 30 天。' : '手机原声删除后不能找回。') +
+      '</p><div class="rl-actions"><button class="btn" data-phone="remove-no">先不删</button><button class="btn rl-solid-danger" data-phone="remove-yes">删除</button></div></div>';
+    tellOverlay();
   }
 
   function reset() {
@@ -189,9 +253,12 @@
     lastToggle = null;
     confirmed.clear();
     pendingUploads = [];
+    removing = null;
     find('#phone-uploads')?.remove();
     find('#phone-record-hint')?.remove();
     find('#phone-choice')?.remove();
+    find('#phone-remove')?.remove();
+    tellOverlay();
   }
   window.addEventListener('haoduoyu:lecture-reset', reset);
   if (typeof BroadcastChannel === 'function') {
@@ -202,12 +269,7 @@
     window.addEventListener('pagehide', () => login.close(), {once:true});
   }
   window.addEventListener('storage', () => {
-    if (owner && owner !== window.__recordingOwner()) {
-      window.__haoduoyuTextPending = [];
-      window.dispatchEvent(new Event('haoduoyu:text-pending'));
-      reset();
-      command('logout');
-    }
+    if (owner && owner !== window.__recordingOwner()) { reset(); command('logout'); }
   });
   window.__phoneCaption = (id, captions) => {
     const bar = find('#phone-pause');
@@ -225,7 +287,7 @@
     levelAt = performance.now();
     take.level = level;
     take.duration_ms = Math.max(take.duration_ms, ms);
-    put(bar.querySelector('strong'), clock(take.duration_ms));
+    put(bar.querySelector(':scope > strong'), clock(take.duration_ms));
     put(find('.nav-record .nav-label'), clock(take.duration_ms));
     paintLevel(bar);
     return true;
@@ -243,8 +305,10 @@
       sheet.remove();
       hint('这次没录到声音，下次打开时再处理');
     }
+    tellOverlay();
   }
   window.__phoneRecorderBack = () => {
+    if (find('#phone-remove')) { askRemove(null); return true; }
     if (find('#phone-choice')) { choiceBack(); return true; }
     if (!take || collapsed || !find('#phone-pause')) return false;
     collapsed = true;
@@ -256,18 +320,20 @@
     if (owner && owner !== snapshot.owner) reset();
     owner = snapshot.owner;
     const rows = snapshot.rows;
-    pendingUploads = rows.filter(row => !row.active && (row.mode === 'note' || row.mode === 'diary' || row.deferred && row.mode === 'pick') &&
+    pendingUploads = rows.filter(row => !row.active && (row.mode === 'diary' || row.deferred && row.mode === 'pick') &&
       (!row.site || row.problem));
     if (choosing && pendingUploads.some(row => row.id === choosing.id))
       hint(pendingUploads.some(row => row.id === choosing.id && row.mode === 'pick')
         ? '原声已存手机，可在录音库归类' : '原声已留在手机，上传进度见录音库');
+    if (snapshot.message) hint(snapshot.message); // iOS：安卓用系统的 Toast，这里用同一个提示条。
+    if (removing && !rows.some(row => row.id === removing.id && row.problem)) askRemove(null);
     showUploads();
     const active = rows.find(row => row.active);
     if (!active || active.id !== take?.id) {
       resetClock();
       collapsed = false;
-      // A restored paused draft already has sealed audio and no start gesture.
-      // A new service may initially look paused with zero saved audio. Protect
+      // A restored paused draft already has saved audio and no start gesture.
+      // A new take may initially look paused with zero saved audio. Protect
       // that first snapshot too, even when startup outlasted the retry window.
       stopAllowedAt = active && !(active.paused && active.saved > 0) ? performance.now() + 600 : 0;
     }
@@ -280,9 +346,9 @@
     const pending = !take && rows.find(row => !row.active && row.mode === 'pick' && !row.deferred && !closedSilent.has(row.id));
     if (!pending) { choosing = null; find('#phone-choice')?.remove(); }
     else if (choosing?.id !== pending.id) ask(pending, pending.id === cancelId);
-    // Website 177 assumes every phone row is a long recording. Only send those
-    // cards to its renderer. Refresh the library when other modes reach the site.
-    window.__haoduoyuLecture?.({...snapshot, rows:rows.filter(row => !row.active && row.mode === 'long')});
+    // The site assumes every phone row is a long recording. Only send those cards to its
+    // renderer. Refresh the library when other modes reach the site.
+    window.__haoduoyuLecture?.({...snapshot, message:undefined, rows:rows.filter(row => !row.active && row.mode === 'long')});
     if (rows.some(row => row.site && !confirmed.has(row.id)) && find('#notes-recordings .rl-list')) {
       const reload = document.createElement('button');
       reload.dataset.rlAction = 'reload';
@@ -292,33 +358,19 @@
       reload.remove();
     }
     confirmed = new Set(rows.filter(row => row.site).map(row => row.id));
+    tellOverlay();
     clearTimeout(timer);
     if (!document.hidden && (take || rows.some(row => !row.site && !row.blocked && row.mode !== 'pick')))
       timer = setTimeout(() => command('snapshot', {level:Boolean(take && !take.paused && !collapsed && !calm?.matches)}),
         take ? 500 : 2500);
   };
-  // 手指按下后滑开再松手，不算点：锁屏刚打开时误碰，不能把录音停掉。
-  // 键盘和旁白的点按没有手指，照常算。
+  // A browser may synthesize a click after a short drag, even back on the key.
+  // Record the entire gesture. Keyboard and accessibility clicks have no pointer.
   let press;
-  function releaseBar() {
-    if (!press?.bar) return;
-    press.bar.style.bottom = press.bottom;
-    press.bar = null;
-  }
-  window.addEventListener('blur', releaseBar);
   window.addEventListener('pointerdown', event => {
     if (!event.isPrimary) { if (press) press.cancelled = true; return; }
-    releaseBar();
     const key = event.target.closest?.('.nav-record,[data-phone=pause],[data-phone=finish],[data-phone=cancel-take]');
     press = {key, id:event.pointerId, x:event.clientX, y:event.clientY, take:take?.id, paused:take?.paused};
-    const bar = key?.closest('#phone-pause');
-    if (bar) {
-      // The navigation inset can change during unlock. Keep the bottom edge
-      // at the same viewport coordinate until the page resolves this click.
-      press.bar = bar;
-      press.bottom = bar.style.bottom;
-      bar.style.bottom = 'calc(100% - ' + bar.getBoundingClientRect().bottom + 'px)';
-    }
   }, true);
   function track(event) {
     if (!press?.key || event.pointerId !== press.id) return;
@@ -326,16 +378,9 @@
     const x = event.clientX, y = event.clientY;
     if (event.type === 'pointercancel' || Math.hypot(x - press.x, y - press.y) > 8 ||
         x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom) press.cancelled = true;
-    if (press.cancelled) releaseBar();
-    else if (event.type === 'pointerup' && press.bar) {
-      const ended = press;
-      // A browser may suppress click altogether after a touch.
-      setTimeout(() => { if (press === ended) releaseBar(); }, 500);
-    }
   }
   for (const type of ['pointermove','pointerup','pointercancel']) window.addEventListener(type, track, true);
   window.addEventListener('click', event => {
-    if (event.detail) releaseBar();
     const button = event.target.closest?.('[data-phone],.nav-record,[data-rl-action="lecture-start"]');
     if (!button) return;
     // Even before the first grant the website can paint a cached diary button.
@@ -390,6 +435,17 @@
       }
       return;
     }
+    if (action === 'remove') {
+      const id = button.closest('#phone-uploads [data-id]')?.dataset.id;
+      askRemove(pendingUploads.find(row => row.id === id && row.problem) || null);
+      return;
+    }
+    if (action === 'remove-no') { askRemove(null); return; }
+    if (action === 'remove-yes') {
+      if (removing) command('delete', {id:removing.id, version:removing.version || 0});
+      askRemove(null);
+      return;
+    }
     if (action === 'pause' && take) {
       // A fast reply flips the button, a slow reply leaves it unchanged.
       // Guard both directions across redraws, without waiting for a reply to retry.
@@ -427,7 +483,7 @@
       const bar = find('#phone-pause');
       if (!bar) return;
       const bottom = notice?.getBoundingClientRect().bottom || 0;
-      bar.style.paddingTop = Math.max(18, Math.ceil(bottom) + 8) + 'px';
+      bar.style.paddingTop = bottom ? 'max(' + TOP + ', ' + (Math.ceil(bottom) + 8) + 'px)' : TOP;
     }
     const size = window.ResizeObserver && new ResizeObserver(reserveNotice);
     let previousBar;

@@ -8,6 +8,8 @@ final class FakeSite: @unchecked Sendable {
         var version = 1, deletedAt = 0, status = "recording", error = ""
         var segments: [Segment] = []
         var archived = false
+        /// 先放好的小块，按“段/块”记。
+        var blocks: [String: Data] = [:]
     }
 
     static let origin = "https://haoduoyu.test"
@@ -22,6 +24,10 @@ final class FakeSite: @unchecked Sendable {
     var scope = FakeSite.scope
     /// 对“方法 路径”先问一句要不要捣乱：给出状态码、错误码和 Retry-After。
     var trouble: (String) -> (Int, String, String?)? = { _ in nil }
+    /// 没连到网站，连到了酒店 Wi-Fi 的登录页。
+    var hotel = false
+    /// 网站暂时关了手机长录音。
+    var paused = false
     /// 办成了，但回执丢了。
     var losesReplyOnce: Set<String> = []
     var before: (String) -> Void = { _ in }
@@ -40,12 +46,14 @@ final class FakeSite: @unchecked Sendable {
         func refuse(_ status: Int, _ code: String, _ after: String? = nil) throws -> (Data, HTTPURLResponse) {
             try reply(status, ["error": ["code": code, "message": ""]], after.map { ["Retry-After": $0] } ?? [:])
         }
+        if hotel { return (Data("<html>请先登录 Wi-Fi</html>".utf8), HTTPURLResponse(url: request.url!, statusCode: 403, httpVersion: nil, headerFields: nil)!) }
         if let (status, code, after) = trouble(what) { return try refuse(status, code, after) }
         guard request.value(forHTTPHeaderField: "Origin") == Self.origin, request.value(forHTTPHeaderField: "Cookie") == "matrix_session=ok", signedIn else {
             return try refuse(401, "LOGIN_REQUIRED")
         }
         if what == "GET /auth/me" { return try reply(200, ["data": ["id": "public-business", "publicBusiness": true, "login": true, "recordingScope": scope]]) }
         if what == "GET /recordings/enabled" {
+            if paused { return try reply(200, ["data": ["enabled": true, "lecture": NSNull()]]) }
             return try reply(200, ["data": ["enabled": true, "lecture": ["max_ms": 10_800_000, "max_files": 64, "public": true, "scope": "grant-1"]]])
         }
         guard request.value(forHTTPHeaderField: "X-Recording-Owner") == scope else { return try refuse(403, "RECORDING_OWNER_CHANGED") }
@@ -66,8 +74,13 @@ final class FakeSite: @unchecked Sendable {
             guard body["version"] as? Int == row.version else { return try refuse(409, "VERSION_CONFLICT") }
             row.deletedAt = 99
             row.version += 1
+        case ("PUT", "segments") where path.contains("parts"):
+            row.blocks[Array(path)[2] + "/" + path.last!] = request.httpBody!
+            return try reply(200, ["data": ["stored": true]])
         case ("PUT", "segments"):
             let number = Int(path.last!)!, bytes = try Data(contentsOf: file!)
+            let count = (bytes.count + 65_535) / 65_536, whole = (0..<count).reduce(into: Data()) { $0 += row.blocks["\(number)/\($1)"] ?? Data() }
+            guard request.value(forHTTPHeaderField: "X-Audio-Staged") == (count > 1 ? "1" : nil), count == 1 || whole == bytes else { return try refuse(409, "AUDIO_INCOMPLETE") }
             func header(_ name: String) -> Int { Int(request.value(forHTTPHeaderField: name) ?? "") ?? -1 }
             let sha = request.value(forHTTPHeaderField: "X-Audio-Sha256") ?? ""
             guard request.value(forHTTPHeaderField: "Content-Type") == "audio/mp4", bytes.count == header("X-Audio-Bytes"), TakeStore.sha(bytes) == sha else {

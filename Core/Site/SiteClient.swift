@@ -42,9 +42,9 @@ struct SiteClient: Sendable {
         self.send = send
     }
 
-    func call(_ method: String, _ path: String, pass: Pass, json: [String: any Sendable]? = nil, file: URL? = nil,
-              headers: [String: String] = [:]) async throws -> Reply {
-        var request = URLRequest(url: URL(string: origin + "/api/v1" + path)!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: patience)
+    func call(_ method: String, _ path: String, pass: Pass, json: [String: any Sendable]? = nil, bytes: Data? = nil, file: URL? = nil,
+              headers: [String: String] = [:], patience: TimeInterval? = nil) async throws -> Reply {
+        var request = URLRequest(url: URL(string: origin + "/api/v1" + path)!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: patience ?? self.patience)
         request.httpMethod = method
         request.httpShouldHandleCookies = false
         request.setValue(origin, forHTTPHeaderField: "Origin")
@@ -61,14 +61,16 @@ struct SiteClient: Sendable {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: json)
         }
+        if let bytes { request.httpBody = bytes }
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
 
         let (data, response) = try await send(request, file)
         let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         guard (200..<300).contains(response.statusCode) else {
-            let error = body?["error"] as? [String: Any]
-            throw Refusal(code: error?["code"] as? String ?? "", status: response.statusCode,
-                          retryAfter: Self.wait(response.value(forHTTPHeaderField: "Retry-After")))
+            let code = (body?["error"] as? [String: Any])?["code"] as? String
+            // 不是好多鱼自己的回答（酒店 Wi-Fi 的登录页、代理的拦截页），等于没连上，不能当成网站拒绝。
+            guard code != nil || [408, 425, 429].contains(response.statusCode) || response.statusCode >= 500 else { throw URLError(.badServerResponse) }
+            throw Refusal(code: code ?? "", status: response.statusCode, retryAfter: Self.wait(response.value(forHTTPHeaderField: "Retry-After")))
         }
         guard let fields = body?["data"] as? [String: Any] else { throw URLError(.cannotParseResponse) }
         return Reply(fields: fields)

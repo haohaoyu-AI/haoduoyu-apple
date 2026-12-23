@@ -22,6 +22,8 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
     private var asking = false
     /// 让网页把录音界面展开，比如从提醒点进来、或录音意外停了。
     private var showRecorder = false
+    /// 网页把录音界面画出来了。
+    private var drawn = false
     private var alarmShown = false
     private var noticesAllowed = true
     private var levels: Task<Void, Never>?
@@ -36,6 +38,8 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
         self.uploads = uploads
         super.init()
         recorder.changed = { [weak self] in self?.report() }
+        recorder.listening = { [weak self] in self?.quietPage($0) }
+        shell.microphoneTaken = { [weak recorder] in recorder?.isRecording ?? false }
         uploads.changed = { [weak self] in self?.report() }
     }
 
@@ -81,10 +85,11 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
         let old = store.owner, valid = !account.isEmpty && TakeStore.valid(grant)
         // 断网时没法向网站核实，只认和上次一模一样的身份。
         guard valid, !offline || claimed == old else {
-            let sameperson = old.hasPrefix(claimed.dropLast(grant.count))
+            // 还是同一个人，只是网站这会儿没给录音授权：正在录的接着录，不能为这个丢一节课。
+            let same = !person.isEmpty && old.hasPrefix(claimed.dropLast(grant.count))
             grant = ""
             resetPage()
-            if !offline || !sameperson {
+            if !same {
                 try? store.setOwner("")
                 recorder.freeze()
             }
@@ -127,6 +132,8 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
     private func run(_ command: Reply) {
         let action = command.text("action"), id = command.text("id")
         if action == "logout" { return signOut() }
+        // 录音界面盖着整个屏幕时，从左边缘滑一下不能把底下的网页滑走。
+        if action == "overlay" { return web.allowsBackForwardNavigationGestures = !command.flag("open") }
         guard bound else { return }
         if action == "snapshot" {
             if command.flag("level") { pushLevels() } else { levels?.cancel() }
@@ -180,7 +187,7 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
                     try store.create(id, title: name)
                 }
                 player?.dismiss(animated: false)
-                try recorder.start(id)
+                recorder.start(id)
                 showRecorder = true
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             } catch { complain(error) }
@@ -237,9 +244,20 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
 
     // MARK: 告诉网页现在怎样
 
+    /// 录音时网页别抢声音：网页放录音、用麦克风，都会让 iPhone 把我们的录音停掉。
+    private func quietPage(_ quiet: Bool) {
+        web.setAllMediaPlaybackSuspended(quiet)
+        if quiet { web.setMicrophoneCaptureState(.none) }
+    }
+
+    /// 网页整个重新打开过。
+    func pageLoaded() { if recorder.isRecording { quietPage(true) } }
+
     /// 回到前台、从提醒点进来。
     func appear() {
         if recorder.liveID != nil { showRecorder = true }
+        recorder.appear()
+        watchPage()
         Task {
             noticesAllowed = await reminders.allowed()
             report()
@@ -260,7 +278,24 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
                 window.__phoneRecorder(facts);
                 return true;
                 """, arguments: ["origin": SiteClient(origin: Site.origin.absoluteString).origin, "facts": facts], contentWorld: .page) as? Bool
-            if shown == true { showRecorder = false }
+            if shown == true {
+                showRecorder = false
+                drawn = true
+            }
+        }
+    }
+
+    /// 正录着，网页却一直没画出来：给人一个原生的出口，不能让录音停不下来。
+    private func watchPage() {
+        guard recorder.liveID != nil else { return }
+        drawn = false
+        Task {
+            try? await Task.sleep(for: .seconds(6))
+            guard !drawn, let id = recorder.liveID, UIApplication.shared.applicationState == .active, let host = shell.topController else { return }
+            let alert = UIAlertController(title: recorder.isRecording ? "长录音" : "录音已暂停", message: "页面还没准备好，你可以在这里结束录音。", preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "返回", style: .cancel))
+            alert.addAction(UIAlertAction(title: "结束录音", style: .default) { [weak self] _ in try? self?.recorder.finish(id) })
+            host.present(alert, animated: true)
         }
     }
 
@@ -272,7 +307,8 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
         if tip.isEmpty, active, !noticesAllowed { tip = "通知没开，录音意外停了没法提醒你。" }
         if tip.isEmpty, !uploads.online { tip = take.isPending ? "原声先存手机，选好类别并联网后才上传。" : "没网也能录，联网后自动上传。" }
         let label = active ? (recording ? "正在录音" : "已暂停") : !take.error.isEmpty ? take.error : take.deleting ? "等待删除"
-            : take.site ? take.label : take.uploaded < take.saved ? "已存手机，等待上传" : "已上传，等待整理"
+            : take.site ? take.label : uploads.sending == take.id && take.sent < take.parts.count ? "正在上传 \(take.sent + 1)/\(take.parts.count) 段"
+            : take.uploaded < take.saved ? "已存手机，等待上传" : "已上传，等待整理"
         let status = active ? "recording" : !take.error.isEmpty ? "failed" : take.status.isEmpty ? "organizing" : take.status
         return ["id": take.id, "mode": take.mode.rawValue, "has_caption_draft": false, "caption_draft": NSNull(), "captions": NSNull(),
                 "deferred": take.deferred, "parts": take.parts.count, "finishing": take.finishing, "active": active, "paused": !recording,
