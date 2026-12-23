@@ -313,10 +313,9 @@ actor Today {
         change(login) { $0.ending = nil }
     }
 
-    /// 记下已经给这次专注放过锁屏计时。返回 false 表示放过了，不再放。
-    func claimActivity(_ id: String) -> Bool {
-        guard case .open(let login) = access, files.content(login.epoch).activityFor != id else { return false }
+    /// 记下已经给这次专注放过锁屏计时。
+    func gaveActivity(_ id: String) {
+        guard case .open(let login) = access else { return }
         change(login) { $0.activityFor = id }
-        return true
     }
 }

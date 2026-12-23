@@ -51,12 +51,13 @@ struct TodayCard: Equatable, Sendable {
         rows = chosen == Self.all ? content.rows : content.rows.filter { $0.tag == chosen }
         count = rows.count
         canTick = content.day == today
-        let day = canTick ? "今日待办" : content.day.dropFirst(5) + " 待办"
-        heading = (chosen == Self.all ? day : day + " · " + chosen) + " · \(rows.count)"
+        let day = canTick ? "今日待办" : Self.short(content.day) + " 待办"
+        heading = [day, chosen == Self.all ? nil : chosen, String(rows.count)].compactMap { $0 }.joined(separator: " · ")
         if rows.isEmpty { empty = !canTick ? "上次没有未完成待办" : content.rows.isEmpty ? "今天的待办都完成了" : "当前标签没有待办" }
 
         let old = content.failedAt != nil || now.timeIntervalSince(updated) > 3 * 3600
-        stamp = (old ? "上次更新 " : "更新于 ") + (Beijing.day(updated) == today ? "" : Beijing.day(updated).dropFirst(5) + " ") + Beijing.clock(updated)
+        let updatedDay = Beijing.day(updated)
+        stamp = [old ? "上次更新" : "更新于", updatedDay == today ? nil : Self.short(updatedDay), Beijing.clock(updated)].compactMap { $0 }.joined(separator: " ")
         stampMatters = old
         if let notice = content.notice, notice.until > now {
             stamp = notice.text
@@ -69,6 +70,9 @@ struct TodayCard: Equatable, Sendable {
             focus = !session.running ? .paused(session, clock) : session.isOver(at: now) ? .over(session) : .running(session)
         } else { focus = .idle(content.focusDay == today ? FocusSession.words(content.focusToday) : "—") }
     }
+
+    /// 2026-12-23 写成 12-23。
+    private static func short(_ day: String) -> String { String(day.dropFirst(5)) }
 }
 
 /// 小组件接下来哪几刻要换样子，什么时候再去问网站。系统一天大约只给 40 到 70 次。

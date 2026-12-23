@@ -59,9 +59,11 @@ final class TodaySurface {
             return hush(delivered: state == .signedOut)
         }
         await Self.end(except: session.id)
-        let first = await Self.update(session, epoch) ? false : await today.claimActivity(session.id)
-        if first { Self.start(session, epoch) }
-        await remind(session, fresh: first)
+        // 每次专注只放一次，人划掉了就不再冒出来。App 在后台时系统不让放，等回到前台再放。
+        let fresh = content.activityFor != session.id
+        let shown = await Self.update(session)
+        if !shown, fresh, Self.start(session, epoch) { await today.gaveActivity(session.id) }
+        await remind(session, fresh: fresh)
     }
 
     // MARK: 锁屏计时
@@ -74,7 +76,7 @@ final class TodaySurface {
         return ActivityContent(state: FocusActivity.ContentState(session: session, done: done), staleDate: done ? nil : min(session.end ?? unsure, unsure), relevanceScore: 50)
     }
 
-    nonisolated private static func update(_ session: FocusSession, _ epoch: Int) async -> Bool {
+    nonisolated private static func update(_ session: FocusSession) async -> Bool {
         var found = false
         for activity in Activity<FocusActivity>.activities where activity.attributes.id == session.id && isOn(activity) {
             await activity.update(content(session))
@@ -83,9 +85,9 @@ final class TodaySurface {
         return found
     }
 
-    nonisolated private static func start(_ session: FocusSession, _ epoch: Int) {
+    nonisolated private static func start(_ session: FocusSession, _ epoch: Int) -> Bool {
         // 主人可能关了“实时活动”，那就没有，不影响别的。
-        _ = try? Activity.request(attributes: FocusActivity(id: session.id, epoch: epoch), content: content(session), pushType: nil)
+        (try? Activity.request(attributes: FocusActivity(id: session.id, epoch: epoch), content: content(session), pushType: nil)) != nil
     }
 
     nonisolated private static func isOn(_ activity: Activity<FocusActivity>) -> Bool { activity.activityState == .active || activity.activityState == .stale }
