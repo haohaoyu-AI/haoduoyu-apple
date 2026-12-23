@@ -1,0 +1,27 @@
+error: the following command failed with exit code 0 but produced no further output
+SwiftCompile normal arm64 /Users/runner/work/haoduoyu-apple/haoduoyu-apple/App/Shared/PageScript.swift (in target 'Haoduoyu-macOS' from project 'Haoduoyu')
+/Users/runner/work/haoduoyu-apple/haoduoyu-apple/App/Shared/PageScript.swift:12:16: warning: call to main actor-isolated initializer 'init(source:injectionTime:forMainFrameOnly:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+ 3 | /// 随 App 带着、注入网页的脚本。写成 {NAME} 的地方填进 JSON，网页里拿到的就是现成的值。
+ 4 | enum PageScript {
+ 5 |     static func load(_ name: String, _ values: [String: any Encodable] = [:]) -> WKUserScript {
+   |                 `- note: add '@MainActor' to make static method 'load' part of global actor 'MainActor'
+ 6 |         guard let file = Bundle.main.url(forResource: name, withExtension: "js"), var text = try? String(contentsOf: file, encoding: .utf8) else {
+ 7 |             fatalError("缺少 \(name).js")
+   :
+10 |         all["ORIGIN"] = SiteClient(origin: Site.origin.absoluteString).origin
+11 |         for (key, value) in all { text = text.replacingOccurrences(of: "{\(key)}", with: json(value)) }
+12 |         return WKUserScript(source: text, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+   |                `- warning: call to main actor-isolated initializer 'init(source:injectionTime:forMainFrameOnly:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+13 |     }
+14 | 
+
+/Applications/Xcode_27.2.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk/System/Library/Frameworks/WebKit.framework/Headers/WKUserScript.h:64:1: note: calls to initializer 'init(source:injectionTime:forMainFrameOnly:)' from outside of its actor context are implicitly asynchronous
+62 |  @discussion Calling this method is the same as calling `initWithSource:injectionTime:forMainFrameOnly:inContentWorld:` with a `contentWorld` value of `WKContentWorld.pageWorld`
+63 |  */
+64 | - (instancetype)initWithSource:(NSString *)source injectionTime:(WKUserScriptInjectionTime)injectionTime forMainFrameOnly:(BOOL)forMainFrameOnly;
+   | `- note: calls to initializer 'init(source:injectionTime:forMainFrameOnly:)' from outside of its actor context are implicitly asynchronous
+65 | 
+66 | /*! @abstract Returns an initialized user script that can be added to a @link WKUserContentController @/link.
+
+[#ActorIsolatedCall]: <https://docs.swift.org/compiler/documentation/diagnostics/actor-isolated-call>
+note: Disabling hardened runtime with ad-hoc codesigning. (in target 'Haoduoyu-macOS' from project 'Haoduoyu')
