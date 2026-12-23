@@ -74,6 +74,8 @@ struct TodayCardView: View {
 
     private var card: TodayCard { TodayCard(entry.state, tag: entry.tag, now: entry.date) }
     private var small: Bool { family == .systemSmall }
+    /// 小号和中号矮一点，三条正好放得下。
+    private var rowHeight: CGFloat { family == .systemLarge ? 26 : 24 }
     private var epoch: Int { if case .ready(_, let epoch) = entry.state { epoch } else { 0 } }
 
     var body: some View {
@@ -90,9 +92,12 @@ struct TodayCardView: View {
     private var tile: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Text(card.heading).font(.system(size: 14, weight: .semibold)).foregroundStyle(Paint.accent).lineLimit(1).minimumScaleFactor(0.8).widgetAccentable()
+                // 小号一行放不下两样：平时写标题，没刷新成或有话要说时换成那句话。
+                if small, card.stampMatters { stamp(12) } else {
+                    Text(card.heading).font(.system(size: 14, weight: .semibold)).foregroundStyle(Paint.accent).lineLimit(1).minimumScaleFactor(0.8).widgetAccentable()
+                }
                 Spacer(minLength: 0)
-                if !small || card.stampMatters { Text(card.stamp).font(.system(size: 11)).foregroundStyle(Paint.quiet).lineLimit(1).minimumScaleFactor(0.8) }
+                if !small { stamp(11) }
                 if card.count != nil {
                     Link(destination: Route.add.url) {
                         Image(systemName: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(Paint.accent).frame(width: 26, height: 22).contentShape(Rectangle())
@@ -115,6 +120,10 @@ struct TodayCardView: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
+    private func stamp(_ size: CGFloat) -> some View {
+        Text(card.stamp).font(.system(size: size)).foregroundStyle(Paint.quiet).lineLimit(1).minimumScaleFactor(0.8)
+    }
+
     private func list(_ most: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(card.rows.prefix(most)) { row($0) }
@@ -128,7 +137,7 @@ struct TodayCardView: View {
         HStack(spacing: 6) {
             if card.canTick {
                 Toggle(isOn: false, intent: CompleteTodoIntent(row, day: Beijing.day(entry.date), epoch: epoch)) { Text("勾选完成：\(row.text)") }
-                    .toggleStyle(CheckStyle())
+                    .toggleStyle(CheckStyle(height: rowHeight))
                     .widgetAccentable()
             }
             Text(row.text).font(.system(size: 14)).lineLimit(family == .systemLarge ? 2 : 1).privacySensitive()
@@ -136,7 +145,7 @@ struct TodayCardView: View {
             if !small, !row.tally.isEmpty { Text(row.tally).font(.system(size: 12)).monospacedDigit().foregroundStyle(Paint.quiet) }
             if !small, !row.tag.isEmpty { Text(row.tag).font(.system(size: 11)).foregroundStyle(Paint.quiet).lineLimit(1) }
         }
-        .frame(minHeight: 26)
+        .frame(minHeight: rowHeight)
     }
 
     // MARK: 锁屏
@@ -169,9 +178,11 @@ struct TodayCardView: View {
 
 /// 点下去马上显示打上了勾，网站那边随后才办。
 private struct CheckStyle: ToggleStyle {
+    let height: CGFloat
+
     func makeBody(configuration: Configuration) -> some View {
         Image(systemName: configuration.isOn ? "checkmark.circle.fill" : "circle")
-            .font(.system(size: 18)).foregroundStyle(Paint.accent).frame(width: 26, height: 26).contentShape(Rectangle())
+            .font(.system(size: 18)).foregroundStyle(Paint.accent).frame(width: 26, height: height).contentShape(Rectangle())
             .accessibilityRepresentation { configuration.label }
     }
 }

@@ -50,6 +50,8 @@ struct TodayContent: Codable, Equatable, Sendable {
     var updatedAt: Date?
     /// 最近一次没刷新成。刷新成了就是 nil。
     var failedAt: Date?
+    /// 最近一次在小组件或锁屏上点完的时刻。刚点完，手上这份就是最新的，先画出来，不等再问一遍网站。
+    var actedAt: Date?
     /// 最近一次网站还认这个登录。
     var verifiedAt: Date?
     /// 昨天没做完的，已经带到哪一天了。

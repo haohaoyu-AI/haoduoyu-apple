@@ -15,7 +15,8 @@ struct BuildLife: Equatable, Sendable {
 
     func daysLeft(_ now: Date) -> Int { max(0, Int(end.timeIntervalSince(now) / 86_400)) }
 
-    func isEnding(_ now: Date) -> Bool { daysLeft(now) < 14 }
+    /// 和提醒同一天开始算：提醒说“打开看一眼，要是还提醒”，打开就真的要提醒。
+    func isEnding(_ now: Date) -> Bool { daysLeft(now) <= 14 }
 
     /// 设置页卡片上的一句话。
     func line(_ now: Date) -> String {

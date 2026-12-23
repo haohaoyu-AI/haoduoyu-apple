@@ -234,6 +234,19 @@ final class TodayTests: XCTestCase {
         XCTAssertEqual(card.heading, "今日待办 · 2")
     }
 
+    /// 点完马上画出来，不等再问一遍网站：网不好时，那要多等二十几秒。
+    func testATickIsDrawnWithoutAskingTheSiteAgain() async throws {
+        let today = try await signedIn()
+        clock.now += 120
+        try await tick(today)
+        site.log = []
+        await today.refresh(ifOlderThan: 60)
+        XCTAssertEqual(site.log, [])
+        clock.now += 11
+        await today.refresh(ifOlderThan: 60)
+        XCTAssertTrue(site.log.contains("GET /todos 200"))
+    }
+
     func testTickAfterNoteChangedElsewhereTriesOnceMore() async throws {
         let today = try await signedIn()
         site.todos[0].version = 5
@@ -500,6 +513,18 @@ final class TodayTests: XCTestCase {
         XCTAssertEqual(card.stamp, "上次更新 12-23 10:00")
     }
 
+    /// 在网页上改了挂件标签，马上就要读到。平时六小时读一次。
+    func testChangedTagsAreReadAtOnce() async throws {
+        let today = try await signedIn()
+        site.log = []
+        await today.refresh()
+        XCTAssertTrue(site.log.contains("GET /widget-settings 200"))
+        clock.now += 120
+        site.log = []
+        await today.refresh(ifOlderThan: 60)
+        XCTAssertFalse(site.log.contains { $0.contains("widget-settings") })
+    }
+
     func testTagFilter() async throws {
         let today = try await signedIn()
         let work = await look(today, tag: "工作"), gone = await look(today, tag: "没有的标签"), empty = await look(today, tag: "读书")
@@ -534,7 +559,9 @@ final class TodayTests: XCTestCase {
     func testBuildLastsNinetyDays() throws {
         let life = try XCTUnwrap(BuildLife("2026-12-23T02:00:00Z"))
         XCTAssertEqual(life.line(Self.morning), "这一版能用到 2027-03-23，到期前会自动换成新的。")
-        XCTAssertFalse(life.isEnding(Self.morning + 76 * 86_400))
+        XCTAssertFalse(life.isEnding(Self.morning + 75 * 86_400 - 1))
+        let reminded = try XCTUnwrap(BuildLife("2026-12-23T07:00:00Z")), moment = try XCTUnwrap(reminded.reminder(Beijing.calendar))
+        XCTAssertTrue(reminded.isEnding(moment), "下午打的包，提醒那一刻打开 App 也要说快到期")
         XCTAssertEqual(life.line(Self.morning + 77 * 86_400), "这一版还能用 13 天。去 TestFlight 里点“更新”。")
         XCTAssertEqual(life.daysLeft(Self.morning + 200 * 86_400), 0)
         XCTAssertEqual(life.reminder(Beijing.calendar), Self.morning + 76 * 86_400)

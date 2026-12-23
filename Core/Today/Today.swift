@@ -139,10 +139,14 @@ actor Today {
         // 知道网站上刚有变化的，等手上这次问完，再问一次。
         while let asking { await asking.value }
         guard case .open(let login) = access else { return }
-        // 比现在还晚的不算：那是手机的钟往回拨过。
-        if age > 0, let updated = files.content(login.epoch).updatedAt, abs(now().timeIntervalSince(updated)) < age { return }
+        if age > 0 {
+            let content = files.content(login.epoch), asked = now()
+            // 比现在还晚的不算：那是手机的钟往回拨过。
+            if let updated = content.updatedAt, abs(asked.timeIntervalSince(updated)) < age { return }
+            if let acted = content.actedAt, abs(asked.timeIntervalSince(acted)) < 10 { return }
+        }
         let run = Task {
-            await ask(login)
+            await ask(login, changed: age == 0)
             asking = nil
         }
         asking = run
@@ -155,7 +159,8 @@ actor Today {
         end.cancel()
     }
 
-    private func ask(_ login: SiteLogin) async {
+    /// changed：知道刚有变化才来问的。标签设置平时六小时读一次，这时马上读：可能改的就是它。
+    private func ask(_ login: SiteLogin, changed: Bool) async {
         let asked = now(), old = files.content(login.epoch)
         do {
             await handOverEnding(login)
@@ -174,7 +179,7 @@ actor Today {
                 $0.verifiedAt = now()
                 $0.failedAt = nil
             }
-            await refreshTags(login)
+            await refreshTags(login, changed)
             await closeOver(login)
         } catch { failed(error, login) }
     }
@@ -184,12 +189,12 @@ actor Today {
     }
 
     /// 标签没取到就用旧的，不影响待办。
-    private func refreshTags(_ login: SiteLogin) async {
+    private func refreshTags(_ login: SiteLogin, _ changed: Bool) async {
         let content = files.content(login.epoch), ids = content.rows.prefix(200).map(\.id)
         if !ids.isEmpty, let found = try? await call("GET", "/todo-tags?ids=" + ids.joined(separator: ","), login), let tags = found.part("tags") {
             change(login) { $0.take(tags: tags) }
         }
-        if content.tagsAt.map({ now().timeIntervalSince($0) > 6 * 3600 }) ?? true, let settings = try? await call("GET", "/widget-settings", login) {
+        if changed || content.tagsAt.map({ now().timeIntervalSince($0) > 6 * 3600 }) ?? true, let settings = try? await call("GET", "/widget-settings", login) {
             change(login) {
                 $0.tags = settings.fields["tags"] as? [String] ?? []
                 $0.tagsAt = now()
@@ -216,6 +221,7 @@ actor Today {
 
     func complete(_ id: String, version: Int, day: String, epoch: Int) async {
         guard case .open(let login) = access, login.epoch == epoch else { return }
+        defer { change(login) { $0.actedAt = now() } }
         guard day == Beijing.day(now()) else { return change(login) { $0.say("日期变了，打开 App 再勾", at: now()) } }
         let text = files.content(epoch).rows.first { $0.id == id }?.text
         var version = version
@@ -277,6 +283,7 @@ actor Today {
 
     func focus(_ action: FocusAction, session id: String = "", version: Int = 0, epoch: Int? = nil) async {
         guard case .open(let login) = access, epoch == nil || epoch == login.epoch else { return }
+        defer { change(login) { $0.actedAt = now() } }
         let tapped = now(), id = action == .start ? UUID().uuidString.lowercased() : id
         await handOverEnding(login)
         do {

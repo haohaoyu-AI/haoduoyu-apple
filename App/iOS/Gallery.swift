@@ -13,7 +13,8 @@ struct Gallery: View {
                 case 1: tiles
                 case 2: tiles.environment(\.colorScheme, .dark)
                 case 3: odd
-                default: banners
+                case 4: banners
+                default: recordings
                 }
             }
             .frame(maxWidth: .infinity)
@@ -66,6 +67,11 @@ struct Gallery: View {
             ForEach([TodayEntry.Kind.running, .open, .paused, .over], id: \.self) { kind in
                 banner(FocusBanner(state: .init(session: kind.session!), epoch: 1, stale: kind == .over))
             }
+        }
+    }
+
+    private var recordings: some View {
+        VStack(spacing: 12) {
             banner(RecordingBanner(state: .init(recording: true, elapsed: 754, asOf: .now), stale: false))
             banner(RecordingBanner(state: .init(recording: false, elapsed: 3912, asOf: .now, note: "录音已暂停。" + Microphone.interrupted), stale: false))
             banner(RecordingBanner(state: .init(recording: true, elapsed: 754, asOf: .now), stale: true))
@@ -83,7 +89,7 @@ private extension TodayEntry {
             case .running: FocusSession(id: "a", version: 1, running: true, title: "整理下周选题", planned: 1500, focused: 400, asOf: now)
             case .open: FocusSession(id: "a", version: 1, running: true, title: "专注", planned: nil, focused: 3700, asOf: now)
             case .paused: FocusSession(id: "a", version: 2, running: false, title: "整理下周选题", planned: 1500, focused: 746, asOf: now)
-            case .over: FocusSession(id: "a", version: 1, running: true, title: "整理下周选题", planned: 1500, focused: 1500, asOf: now)
+            case .over: FocusSession(id: "a", version: 1, running: true, title: "整理下周选题", planned: 1500, focused: 1500, asOf: now.addingTimeInterval(-60))
             case .ending: nil
             }
         }
