@@ -40,16 +40,36 @@ export async function startFixture(webDir, origin, certificate) {
   /** 用登录后的身份读网站，看它到底收到了什么。 */
   const read = path => worker.fetch(new Request(origin + '/api/v1' + path, {headers: {Cookie: cookie}}), env);
 
-  /** 替每天搬运录音的程序说一声“原声已经进云盘了”，走的是网站自己的签名接口。 */
-  async function archive(id, segments) {
-    const path = `/api/v1/recording-sync/${id}/archived`, body = Buffer.from(JSON.stringify({segments, drive_path: '好多鱼录音/合成测试'}));
-    const digest = `sha-256=:${createHash('sha256').update(body).digest('base64')}:`, now = Math.floor(Date.now() / 1000);
-    const parameters = `("@method" "@target-uri" "content-digest");created=${now};expires=${now + 60};nonce="${randomBytes(16).toString('base64url')}"`
+  /** 网站自己的签名接口：搬运录音的程序、后台转文字的程序都走这里。body 是 undefined 就是 GET。 */
+  async function signed(route, body) {
+    const path = '/api/v1' + route, post = body !== undefined, bytes = post ? Buffer.from(JSON.stringify(body)) : null;
+    const digest = post ? `sha-256=:${createHash('sha256').update(bytes).digest('base64')}:` : '', now = Math.floor(Date.now() / 1000);
+    const parameters = `("@method" "@target-uri"${post ? ' "content-digest"' : ''});created=${now};expires=${now + 60};nonce="${randomBytes(16).toString('base64url')}"`
       + ';keyid="archivist";alg="ed25519";tag="recording-sync-v1"';
-    const signed = [`"@method": POST`, `"@target-uri": ${origin}${path}`, `"content-digest": ${digest}`, `"@signature-params": ${parameters}`].join('\n');
-    const response = await worker.fetch(new Request(origin + path, {method: 'POST', body, headers: {'Content-Digest': digest,
-      'Signature-Input': 'recording=' + parameters, Signature: `recording=:${sign(null, Buffer.from(signed), archivist.privateKey).toString('base64')}:`}}), env);
+    const lines = [`"@method": ${post ? 'POST' : 'GET'}`, `"@target-uri": ${origin}${path}`, ...(post ? [`"content-digest": ${digest}`] : []), `"@signature-params": ${parameters}`];
+    return worker.fetch(new Request(origin + path, {method: post ? 'POST' : 'GET', ...(post ? {body: bytes} : {}), headers: {...(post ? {'Content-Digest': digest} : {}),
+      'Signature-Input': 'recording=' + parameters, Signature: `recording=:${sign(null, Buffer.from(lines.join('\n')), archivist.privateKey).toString('base64')}:`}}), env);
+  }
+
+  /** 替每天搬运录音的程序说一声“原声已经进云盘了”。 */
+  async function archive(id, segments) {
+    const response = await signed(`/recording-sync/${id}/archived`, {segments, drive_path: '好多鱼录音/合成测试'});
     if (!response.ok) throw new Error(`归档没被接受：${response.status} ${await response.text()}`);
+  }
+
+  /**
+   * 开着登录的网站不当场转长录音：原声收齐后排队，等后台转文字的程序来取、把文字交回去。这里替它走一趟。
+   * 还没排上队（没收齐、没点完成）回答 false。
+   */
+  async function transcribe(id) {
+    const queue = await signed('/recording-sync/long-queue');
+    if (!queue.ok) throw new Error(`转文字的队列没取到：${queue.status} ${await queue.text()}`);
+    const job = (await queue.json()).data?.items?.find(item => item.id === id);
+    if (!job) return false;
+    const response = await signed(`/recording-sync/${id}/long-result`,
+      {version: job.version, segments: job.segments.map(part => ({seq: part.seq, sha256: part.sha256, text: '今天讲供给和需求。'}))});
+    if (!response.ok) throw new Error(`转好的文字没被接受：${response.status} ${await response.text()}`);
+    return true;
   }
 
   const calls = [];
@@ -84,7 +104,7 @@ export async function startFixture(webDir, origin, certificate) {
 
   let server = null;
   return {
-    username: USERNAME, password: PASSWORD, todos, calls, faults, read, archive,
+    username: USERNAME, password: PASSWORD, todos, calls, faults, read, archive, transcribe,
     async online() {
       if (server) return;
       server = certificate ? https.createServer(certificate, handle) : http.createServer(handle);

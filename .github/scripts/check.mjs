@@ -178,7 +178,7 @@ const stages = [
     ...[...shellStages, ...recordingStages, ...todayStages].map(stage => ({online: true, settle: 2000, expect: shown, ...stage}))] : []),
 ];
 
-let asked = Date.now();
+let asked = Date.now(), probing = '';
 /** 在 App 的网页里跑一段脚本，等它的回答。给了 native 就不碰网页，替人点原生的东西。 */
 async function ask(code, native) {
   const id = ++asked;
@@ -189,15 +189,17 @@ async function ask(code, native) {
     if (answer.error) throw new Error('网页里出错：' + oneLine(answer.error));
     return answer.value;
   }
-  throw new Error('网页一分钟没有回答');
+  // 说清楚是哪一句没回答、当时 App 是什么样，不然只能猜。
+  const state = await device.read(probing).catch(() => null);
+  throw new Error(`${native ? `点“${native}”` : '网页'}一分钟没有回答：${oneLine(code).slice(0, 80)}；当时 ${JSON.stringify(state && {phase: state.phase, view: state.view, question: state.question, elapsed: state.elapsed})}`);
 }
 
-/** 反复看，直到看到想要的。 */
-async function until(what, check) {
+/** 反复看，直到看到想要的。给了 found，就由它说看到的算不算；不算的那句话留着，等不到时一起报出来。 */
+async function until(what, check, found = Boolean) {
   let last;
   for (const end = Date.now() + patience; Date.now() < end; await sleep(500)) {
     try { last = await check(); } catch (error) { last = '出错：' + oneLine(error); continue; }
-    if (last) return last;
+    if (found(last)) return last;
   }
   throw new Error(`没等到“${what}”${typeof last === 'string' ? '，' + last : ''}`);
 }
@@ -213,6 +215,7 @@ async function walk(stage) {
   await (stage.online ? site.online() : site.offline());
   if (await listening() !== stage.online) throw new Error('假数据网站的开关没生效');
   const before = site.calls.length;
+  probing = stage.name;
   let state = null, broken = '';
   const look = async () => { try { state = await device.read(stage.name); } catch { /* 还没写出来 */ } };
   const asExpected = () => Boolean(state && stage.expect(state));
@@ -225,11 +228,15 @@ async function walk(stage) {
     await look();
     if (asExpected() && (stage.act || served() === true)) break;
   }
+  // 要动手的步骤等网页真的出来再动：还在加载时网页会自己换一次页面，这时候问它的话会跟着旧页面一起没了。
+  if (!broken && stage.act && phone) for (const end = Date.now() + 30_000; asExpected() && state.phase !== 'ready' && Date.now() < end; await sleep(500)) await look();
   if (!broken && stage.act && asExpected()) {
     // 直接杀掉再打开，和被系统关掉、没电是一回事。
     const relaunch = async () => { await device.quit(false); await launch(); };
     const press = (button, text = '') => ask(text, button);
     try { await stage.act({ask, press, until, device, site, relaunch, look: () => device.read(stage.name), picture: device.picture}); } catch (error) { broken = oneLine(error); }
+    // 没走通也再看一眼，留下的是出事时的样子，不是刚开始的样子。
+    if (broken) await look();
   }
   if (!broken && asExpected()) {
     // 等登录凭证和离线数据写进磁盘，再看一眼：中途退出、跳回登录框、换成“连不上”的，都不算通过。

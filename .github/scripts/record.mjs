@@ -40,8 +40,8 @@ async function choose({ask, until}, mode) {
 async function arrived({site, until}, take) {
   const remote = await until('网站收齐', async () => {
     const {data} = await (await site.read('/recordings/' + take.id)).json();
-    return ['done', 'failed'].includes(data?.status) && data;
-  });
+    return ['done', 'failed'].includes(data?.status) ? data : `网站上现在是：${data?.status ?? '还没有'} ${data?.status_label ?? ''}`;
+  }, found => typeof found === 'object');
   must(remote.duration_ms === take.saved, `时长对不上：手机 ${take.saved}，网站 ${remote.duration_ms}`);
   must(remote.segments.length === take.parts.length, `段数对不上：手机 ${take.parts.length}，网站 ${remote.segments.length}`);
   for (const [index, part] of take.parts.entries()) {
@@ -166,8 +166,10 @@ export const recordingStages = [
       const [take] = await device.takes();
       must(!site.calls.some(call => call.path.includes(take.id)), '还没选类别就传上去了');
       await choose(tools, 'long');
+      // 开着登录的网站不当场转长录音，收齐后等后台的程序来取。替它取一趟、把文字交回去。
+      await until('网站收齐原声、排上转文字的队', () => site.transcribe(take.id));
       const remote = await arrived(tools, take);
-      must(remote.status === 'done' && remote.organized, '网站没整理出来：' + remote.status_label);
+      must(remote.status === 'done' && remote.transcript, '网站没拿到文字：' + remote.status_label);
       must((await device.takes()).length === 1, '还没归档，手机里的原声就没了');
       await site.archive(take.id, take.parts.map((part, index) => ({seq: index + 1, sha256: part.sha})));
       await ask(command('retry', take.id));
