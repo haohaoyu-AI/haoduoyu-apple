@@ -14,8 +14,9 @@ concurrency:
 jobs:
   core:
     name: 核心测试
-    runs-on: macos-26
-    timeout-minutes: 20
+    # ARM 的 Mac 机器常常要排很久的队，Intel 的空得多。这里只编译和跑单元测试，用它最快知道对不对。
+    runs-on: macos-26-intel
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -28,14 +29,19 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test -quiet -project Haoduoyu.xcodeproj -scheme CoreTests \
-            -destination "platform=macOS,arch=arm64" -derivedDataPath tests 2>&1 | tee tests.log
-      # 后面几路要排很久的队，先在这里看看 iPhone 版编译得过不过。
+            -destination "platform=macOS" -derivedDataPath tests 2>&1 | tee tests.log
       - name: 试编 iPhone 版
         if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           xcodebuild build-for-testing -quiet -project Haoduoyu.xcodeproj -scheme HomeScreenWalk \
             -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 2>&1 | tee debug-build.log
+      - name: 试编 Mac 版
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          xcodebuild build -quiet -project Haoduoyu.xcodeproj -scheme Haoduoyu-macOS -configuration Debug \
+            -destination "generic/platform=macOS" -derivedDataPath build ARCHS=arm64 2>&1 | tee mac-build.log
       - name: 交回结果
         if: ${{ !cancelled() }}
         env:
@@ -43,7 +49,6 @@ jobs:
         run: bash .github/scripts/report.sh core ${{ job.status }}
 
   shell:
-    needs: core
     name: ${{ matrix.name }}
     strategy:
       fail-fast: false
