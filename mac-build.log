@@ -1,0 +1,11 @@
+/Users/runner/work/haoduoyu-apple/haoduoyu-apple/App/Shared/PageScript.swift:12:16: warning: call to main actor-isolated initializer 'init(source:injectionTime:forMainFrameOnly:)' in a synchronous nonisolated context
+        return WKUserScript(source: text, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+               ^
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk/System/Library/Frameworks/WebKit.framework/Headers/WKUserScript.h:64:1: note: calls to initializer 'init(source:injectionTime:forMainFrameOnly:)' from outside of its actor context are implicitly asynchronous
+- (instancetype)initWithSource:(NSString *)source injectionTime:(WKUserScriptInjectionTime)injectionTime forMainFrameOnly:(BOOL)forMainFrameOnly;
+^
+/Users/runner/work/haoduoyu-apple/haoduoyu-apple/App/Shared/PageScript.swift:5:17: note: add '@MainActor' to make static method 'load' part of global actor 'MainActor'
+    static func load(_ name: String, _ values: [String: any Encodable] = [:]) -> WKUserScript {
+                ^
+    @MainActor 
+note: Disabling hardened runtime with ad-hoc codesigning. (in target 'Haoduoyu-macOS' from project 'Haoduoyu')

@@ -1,0 +1,9 @@
+2026-12-23 09:14:30.829 xcodebuild[1358:8499] [MT] IDETestOperationsObserverDebug: 51.088 elapsed -- Testing started completed.
+2026-12-23 09:14:30.830 xcodebuild[1358:8499] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-23 09:14:30.830 xcodebuild[1358:8499] [MT] IDETestOperationsObserverDebug: 51.088 sec, +51.088 sec -- end
+Failing tests:
+	UploaderTests.testAFullPartGoesInBlocksAndResumesAtTheMissingOne()
+
+** TEST FAILED **
+
+Testing started
