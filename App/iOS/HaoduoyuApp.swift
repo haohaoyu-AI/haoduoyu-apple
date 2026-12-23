@@ -9,13 +9,19 @@ struct HaoduoyuApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ShellView(shell: phone.shell).onOpenURL { if let route = Route($0) { phone.go(route) } }
+            #if DEBUG
+            if let page = ProcessInfo.processInfo.environment["HDY_WIDGET_GALLERY"].flatMap(Int.init) { Gallery(page: page) } else { shell }
+            #else
+            shell
+            #endif
         }
         .onChange(of: scenePhase) { _, now in
             if now == .active { phone.appear() }
             if now == .background { phone.leave() }
         }
     }
+
+    private var shell: some View { ShellView(shell: phone.shell).onOpenURL { if let route = Route($0) { phone.go(route) } } }
 }
 
 /// iPhone 版的各部分在这里接到一起：网页、录音、上传、小组件。

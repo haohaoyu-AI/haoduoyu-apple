@@ -1,3 +1,4 @@
+#if DEBUG || WIDGET_EXTENSION
 import ActivityKit
 import AppIntents
 import SwiftUI
@@ -167,3 +168,4 @@ private struct RecordingTime: View {
         } else { Text(FocusSession.clock(state.elapsed)).monospacedDigit() }
     }
 }
+#endif

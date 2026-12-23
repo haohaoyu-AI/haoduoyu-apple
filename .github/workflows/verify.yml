@@ -34,7 +34,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           set -o pipefail
-          xcodebuild build -quiet -project Haoduoyu.xcodeproj -scheme Haoduoyu-iOS -configuration Debug \
+          xcodebuild build-for-testing -quiet -project Haoduoyu.xcodeproj -scheme HomeScreenWalk \
             -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 2>&1 | tee debug-build.log
       - name: 交回结果
         if: ${{ !cancelled() }}
@@ -91,6 +91,10 @@ jobs:
           set -o pipefail
           xcodebuild build -quiet -project Haoduoyu.xcodeproj -scheme "$SCHEME" -configuration Debug \
             -destination "$DEBUG_FOR" -derivedDataPath build ARCHS=arm64 2>&1 | tee debug-build.log
+          if [ -n "$WIDGETS" ]; then
+            xcodebuild build-for-testing -quiet -project Haoduoyu.xcodeproj -scheme HomeScreenWalk \
+              -destination "$DEBUG_FOR" -derivedDataPath build ARCHS=arm64 2>&1 | tee -a debug-build.log
+          fi
       - name: 编译正式版，确认不带测试入口
         run: |
           set -euo pipefail

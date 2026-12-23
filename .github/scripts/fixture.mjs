@@ -55,7 +55,7 @@ export async function startFixture(webDir, origin, certificate) {
   const calls = [];
   async function handle(incoming, outgoing) {
     // 一到就记，办完再补结果：上一次打开时没办完的慢请求，不会算到下一步头上。
-    const call = {method: incoming.method, path: incoming.url.split('?')[0], status: 0};
+    const call = {method: incoming.method, path: incoming.url.split('?')[0], status: 0, agent: incoming.headers['user-agent'] ?? ''};
     calls.push(call);
     try {
       const chunks = [];

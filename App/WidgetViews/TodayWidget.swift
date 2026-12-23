@@ -1,3 +1,4 @@
+#if DEBUG || WIDGET_EXTENSION
 import AppIntents
 import SwiftUI
 import WidgetKit
@@ -224,3 +225,4 @@ private struct FocusLine: View {
         .foregroundStyle(outlined ? Color.primary : active ? Paint.glow : Paint.accent)
     }
 }
+#endif

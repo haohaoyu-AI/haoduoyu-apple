@@ -1,7 +1,7 @@
 // 在云端 Mac 上打开测试版外壳，走一遍：没网、登录、关掉重开、断网重开、恢复联网。iPhone 上再走一遍录音。
 // 用法：node check.mjs ios <App 路径>，或 node check.mjs macos <App 路径>
 import {execFile, spawn} from 'node:child_process';
-import {appendFile, mkdir, readdir, readFile, rename, writeFile} from 'node:fs/promises';
+import {appendFile, copyFile, mkdir, readdir, readFile, rename, writeFile} from 'node:fs/promises';
 import {connect} from 'node:net';
 import {loadavg} from 'node:os';
 import {join, resolve} from 'node:path';
@@ -9,6 +9,7 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import {promisify} from 'node:util';
 import {startFixture} from './fixture.mjs';
 import {recordingStages} from './record.mjs';
+import {galleryPages, todayStages} from './today.mjs';
 
 const BUNDLE = 'xyz.haoduoyu.apple', PORT = 8797;
 const [mode, app] = process.argv.slice(2);
@@ -77,6 +78,22 @@ function phoneDriver({udid, label}, shots) {
     owner: () => readFile(join(data, 'Library/Application Support/Recordings/owner'), 'utf8'),
     leave: () => simctl('launch', udid, 'com.apple.Preferences'),
     back: () => simctl('launch', udid, BUNDLE),
+    /** App 存给小组件的那一份。没登录就是空的。 */
+    async today() {
+      const folder = join((await simctl('get_app_container', udid, BUNDLE, 'groups')).split(/\s+/)[1], 'today');
+      const gate = JSON.parse(await readFile(join(folder, 'session.json'), 'utf8'));
+      return gate.signedOut ? null : JSON.parse(await readFile(join(folder, `today-${gate.epoch}.json`), 'utf8'));
+    },
+    /** 替人点系统界面，跑 Walk 里的一项。截图和屏幕清单带回来。 */
+    async walk(test) {
+      try {
+        await run('xcodebuild', ['test-without-building', '-quiet', '-project', 'Haoduoyu.xcodeproj', '-scheme', 'HomeScreenWalk', '-destination', 'id=' + udid,
+          '-derivedDataPath', 'build', '-parallel-testing-enabled', 'NO', '-only-testing', 'HomeScreenWalk/HomeScreenWalk/' + test], limit(15));
+      } finally {
+        const folder = join(await simctl('get_app_container', udid, 'xyz.haoduoyu.apple.walk.xctrunner', 'data').catch(() => ''), 'Documents/walk');
+        for (const name of await readdir(folder).catch(() => [])) await copyFile(join(folder, name), join(shots, '12-' + name));
+      }
+    },
     picture: name => run('xcrun', ['simctl', 'io', udid, 'screenshot', join(shots, name + '.png')], limit(3)),
     async quit(leaveFirst) {
       // 真人关 App 之前总要先离开它，网页引擎也是在 App 退到后台时把登录凭证写进磁盘的。
@@ -147,7 +164,7 @@ const stages = [
     // WKErrorDomain 13 是 WKErrorNavigationAppBoundDomain：因为域名没登记被拦下，不是证书或网络问题。
     expect: state => state.phase === 'failed' && state.problem === 'WKErrorDomain 13',
     also: calls => calls.length === 0 || '没登记的域名也连上了网站'},
-    ...recordingStages.map(stage => ({online: true, settle: 2000, expect: seesTodos, ...stage}))] : []),
+    ...[...recordingStages, ...todayStages].map(stage => ({online: true, settle: 2000, expect: shown, ...stage}))] : []),
 ];
 
 let asked = Date.now();
@@ -218,9 +235,14 @@ async function walk(stage) {
 try {
   device = phone ? phoneDriver(await pickPhone(), shots) : macDriver(shots);
   await device.prepare();
+  if (phone) for (const page of galleryPages) {
+    await device.launch({HDY_WIDGET_GALLERY: page});
+    await sleep(6000);
+    await device.picture('gallery-' + page).catch(error => console.log('截图没成功：' + oneLine(error)));
+  }
   for (const stage of stages) {
     const ready = !stage.after || results.find(row => row.name === stage.after)?.passed;
-    results.push(ready ? await walk(stage) : {name: stage.name, title: stage.title, passed: false, reason: '前一步没通过，没有走'});
+    results.push({...(ready ? await walk(stage) : {name: stage.name, title: stage.title, passed: false, reason: '前一步没通过，没有走'}), trial: Boolean(stage.trial)});
     console.log(JSON.stringify(results.at(-1), null, 2));
     await save(); // 每一步做完就存，后面卡住也留得下。
   }
@@ -241,4 +263,5 @@ try {
     note, '', '用时是云端虚拟机上的，只能互相比较，不代表真机。', '', ''].join('\n'));
   await Promise.race([site.close(), sleep(10_000)]);
 }
-process.exit(!trouble && results.length === stages.length && results.every(row => row.passed) ? 0 : 1);
+// 标了“试验”的不算数：系统界面换个版本就可能点不到，先看它稳不稳。
+process.exit(!trouble && results.length === stages.length && results.every(row => row.passed || row.trial) ? 0 : 1);

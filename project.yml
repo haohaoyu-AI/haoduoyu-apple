@@ -16,7 +16,7 @@ targets:
   Haoduoyu-iOS:
     type: application
     platform: iOS
-    sources: [Core, App/Shared, App/iOS, App/Today]
+    sources: [Core, App/Shared, App/iOS, App/Today, App/WidgetViews, App/Resources]
     dependencies: [target: HaoduoyuWidgets]
     settings:
       base:
@@ -32,7 +32,7 @@ targets:
   HaoduoyuWidgets:
     type: app-extension
     platform: iOS
-    sources: [Core/Site, Core/Today, App/Today, App/Widgets, App/Shared/Site.swift]
+    sources: [Core/Site, Core/Today, App/Today, App/WidgetViews, App/Widgets, App/Shared/Site.swift, App/Resources]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: xyz.haoduoyu.apple.widgets
@@ -68,10 +68,25 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: xyz.haoduoyu.apple.tests
         GENERATE_INFOPLIST_FILE: "YES"
         CODE_SIGN_IDENTITY: "-"
+  # 在模拟器桌面上放小组件、点一下，只有这种测试能替人点系统界面。
+  HomeScreenWalk:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Walk]
+    dependencies: [target: Haoduoyu-iOS]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: xyz.haoduoyu.apple.walk
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_TARGET_NAME: Haoduoyu-iOS
+        "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
 schemes:
   CoreTests:
     build: {targets: {CoreTests: [test]}}
     test: {config: Debug, targets: [CoreTests]}
+  HomeScreenWalk:
+    build: {targets: {HomeScreenWalk: [test]}}
+    test: {config: Debug, targets: [HomeScreenWalk]}
   Haoduoyu-iOS:
     build: {targets: {Haoduoyu-iOS: all}}
     run: {config: Debug}
