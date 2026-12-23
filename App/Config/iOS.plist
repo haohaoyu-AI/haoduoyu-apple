@@ -16,7 +16,7 @@
   <key>UIBackgroundModes</key>
   <array><string>audio</string><string>processing</string></array>
   <key>BGTaskSchedulerPermittedIdentifiers</key>
-  <array><string>xyz.haoduoyu.apple.upload</string><string>xyz.haoduoyu.apple.later</string></array>
+  <array><string>xyz.haoduoyu.apple.upload.*</string><string>xyz.haoduoyu.apple.later</string></array>
   <key>NSSupportsLiveActivities</key><true/>
   <key>UIApplicationShortcutItems</key>
   <array>

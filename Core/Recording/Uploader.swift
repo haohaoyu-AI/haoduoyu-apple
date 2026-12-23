@@ -10,7 +10,7 @@ actor Uploader {
     /// 有一条往前走了一步。编号是正在传的那条，空的表示这会儿没在传。
     private let changed: @Sendable (String?) -> Void
 
-    private var running = false
+    private var run: Task<Void, Never>?
     private var again = false
     /// 登录过期了的，等网页重新登录、核对过身份再传。
     private var waitingForLogin: Set<String> = []
@@ -30,22 +30,24 @@ actor Uploader {
         await wake()
     }
 
-    /// 有新录音、联网了、回到前台，都来叫一声。已经在传就记下，传完再看一遍。返回时能传的都传完了。
+    /// 有新录音、联网了、回到前台，都来叫一声。已经在传就让它传完再看一遍。
+    /// 不管谁来叫，都等能传的真的传完才返回：叫的人手里拿着系统给的后台时间，早返回就等于早还回去。
     func wake() async {
-        guard !running else {
-            again = true
-            return
-        }
-        running = true
-        repeat {
-            again = false
-            while let id = due() {
-                changed(id)
-                await handle(id)
-                changed(nil)
+        again = true
+        if run == nil {
+            run = Task {
+                while again {
+                    again = false
+                    while let id = due() {
+                        changed(id)
+                        await handle(id)
+                        changed(nil)
+                    }
+                }
+                run = nil
             }
-        } while again
-        running = false
+        }
+        await run?.value
     }
 
     /// 最早什么时候还有事做。空的表示没有。
@@ -237,6 +239,7 @@ actor Uploader {
                     _ = try await site.call("PUT", path + "/parts/\(index)", pass: pass, bytes: Data(bytes[start..<min(start + Self.block, bytes.endIndex)]), headers: headers)
                     _ = try current(take.id, deleting: false)
                     try store.update(take.id) { $0.block = index + 1 }
+                    changed(take.id)
                 }
                 headers["X-Audio-Staged"] = "1"
             }

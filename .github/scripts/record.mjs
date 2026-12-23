@@ -51,23 +51,49 @@ async function arrived({site, until}, take) {
   return remote;
 }
 
-/** 解开录音，逐个十分之一秒看有没有声音、音高对不对。440 赫兹每十分之一秒过零 88 次。 */
-async function listen(file) {
+/** 解开录音，切成一个个十分之一秒，数每一小块过零几次（音高乘 0.2），多响。 */
+async function decode(file) {
   await run('afconvert', ['-f', 'WAVE', '-d', 'LEI16@16000', file, 'heard.wav']);
   const bytes = await readFile('heard.wav'), data = bytes.indexOf('data') + 8;
   const samples = new Int16Array(bytes.buffer.slice(bytes.byteOffset + data, bytes.byteOffset + bytes.length - (bytes.length - data) % 2));
-  let silent = 0, wrong = 0, windows = 0;
-  for (let at = 1600; at + 3200 <= samples.length; at += 1600) {
+  const blocks = [];
+  for (let at = 0; at + 1600 <= samples.length; at += 1600) {
     let energy = 0, crossings = 0;
     for (let i = at; i < at + 1600; i++) {
       energy += samples[i] ** 2;
-      if (samples[i] < 0 !== samples[i - 1] < 0) crossings++;
+      if (i > 0 && samples[i] < 0 !== samples[i - 1] < 0) crossings++;
     }
-    windows++;
-    if (Math.sqrt(energy / 1600) < 100) silent++;
-    else if (Math.abs(crossings - 88) > 6) wrong++;
+    blocks.push({loud: Math.sqrt(energy / 1600), crossings});
   }
-  return {seconds: samples.length / 16000, windows, silent, wrong};
+  return {seconds: samples.length / 16000, blocks};
+}
+
+/** 真麦克风那一步放的是 440 赫兹：哪里没声，哪里音高不对。 */
+async function listen(file) {
+  const {seconds, blocks} = await decode(file), middle = blocks.slice(1, -1);
+  return {seconds, windows: middle.length, silent: middle.filter(block => block.loud < 100).length,
+    wrong: middle.filter(block => block.loud >= 100 && Math.abs(block.crossings - 88) > 6).length};
+}
+
+/**
+ * 合成的声音第 s 秒是 300 + 20 ×（s 除以 100 的余数）赫兹。听出这个文件从第几秒开始（毫秒，满 100 秒从头数），
+ * 再每 20 秒查一次对不对得上：中间缺了、重了三成秒以上，后面就全对不上。
+ */
+async function track(file) {
+  const {seconds, blocks} = await decode(file);
+  const fits = (start, index) => Math.abs(blocks[index].crossings - 0.2 * (300 + 20 * (Math.floor((start + index * 100 + 50) / 1000) % 100))) <= 1.5;
+  const count = (start, from, to) => { let right = 0; for (let index = from; index < to; index++) if (fits(start, index)) right++; return right; };
+  let best = {start: 0, right: -1};
+  for (let start = 0; start < 100_000; start += 20) {
+    const right = count(start, 0, blocks.length);
+    if (right > best.right) best = {start, right};
+  }
+  let worst = 1;
+  for (let from = 2; from + 50 <= blocks.length; from += 200) {
+    const to = Math.min(from + 200, blocks.length - 2);
+    worst = Math.min(worst, count(best.start, from, to) / (to - from));
+  }
+  return {seconds, start: best.start, worst};
 }
 
 export const recordingStages = [
@@ -92,6 +118,17 @@ export const recordingStages = [
       const [take] = await device.takes();
       must(take.ended && take.mode === 'pick' && take.parts.length >= 3, '手机里存的不对：' + JSON.stringify(take));
       must(take.parts.reduce((sum, part) => sum + part.duration, 0) === take.saved, '分段时长加起来对不上');
+      // 逐段解开听：每一段里面不缺不重，满 5 分钟换文件的地方接得上，暂停以后没有把前面的又录一遍。
+      const heard = [];
+      for (const index of take.parts.keys()) heard.push(await track(device.recording(take.id, `${index + 1}.m4a`)));
+      console.log('录到的：' + JSON.stringify(heard));
+      for (const [index, part] of heard.entries()) {
+        must(part.worst > 0.8, `第 ${index + 1} 段里有缺或有重：` + JSON.stringify(part));
+        if (!index) continue;
+        const jump = (part.start - heard[index - 1].start - take.parts[index - 1].duration % 100_000 + 200_100) % 100_000 - 100;
+        const paused = index === take.parts.length - 1;
+        must(jump >= -100 && jump <= (paused ? 80_000 : 100), `第 ${index} 段和第 ${index + 1} 段接不上，差 ${jump} 毫秒`);
+      }
     }},
   {name: '6-interrupted', after: '6-record', title: '来电打断：停下并写明原因，挂断后自己接着录；录着被系统杀掉，重开接得上', sound: 20,
     async act(tools) {

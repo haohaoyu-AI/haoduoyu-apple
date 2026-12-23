@@ -8,6 +8,8 @@ final class ToneSource: SoundSource {
     var onReturn: () -> Void = {}
     private let speed: Int
     private var playing: Task<Void, Never>?
+    /// 放到第几个采样了。暂停以后接着数，不从头来。
+    private var position = 0
 
     init(speed: Int) {
         self.speed = max(1, speed)
@@ -28,7 +30,6 @@ final class ToneSource: SoundSource {
     func start(_ hear: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws {
         let speed = speed
         playing = Task {
-            var position = 0
             while !Task.isCancelled {
                 for _ in 0..<speed {
                     hear(Self.tone(from: position))
@@ -46,11 +47,14 @@ final class ToneSource: SoundSource {
         playing = nil
     }
 
-    /// 十分之一秒的 440 赫兹。
+    /// 十分之一秒。每一秒的音高都不一样，测试脚本听得出录音从第几秒开始、哪里缺了、哪里重了。
     private static func tone(from start: Int) -> AVAudioPCMBuffer {
         let sound = AVAudioPCMBuffer(pcmFormat: AACEncoder.pcm, frameCapacity: 1600)!
         sound.frameLength = 1600
-        for index in 0..<1600 { sound.int16ChannelData![0][index] = Int16(9000 * sin(2 * Double.pi * 440 * Double(start + index) / 16_000)) }
+        for index in 0..<1600 {
+            let place = start + index, hertz = 300 + 20 * (place / 16_000 % 100)
+            sound.int16ChannelData![0][index] = Int16(9000 * sin(2 * Double.pi * Double(hertz * (place % 16_000)) / 16_000))
+        }
         return sound
     }
 }

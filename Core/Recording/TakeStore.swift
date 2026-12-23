@@ -151,7 +151,9 @@ final class TakeStore: @unchecked Sendable {
             guard let take = read(id), !take.ended else { return }
             let number = take.parts.count + 1, file = audio(id, number), log = journal(id, number)
             if Self.playable(file) > 0 {
-                try enter(take, file, duration: Self.playable(file))
+                // 时长按流水账里的包数算：解码器报的会短一点点，因为它去掉了编码开头的空白。
+                let packets = (try? PacketJournal.packets(in: log).count) ?? 0
+                try enter(take, file, duration: packets > 0 ? packets * AACEncoder.packetMilliseconds : Self.playable(file))
             } else if FileManager.default.fileExists(atPath: log.path) {
                 let packets = try PacketJournal.packets(in: log)
                 if !packets.isEmpty {

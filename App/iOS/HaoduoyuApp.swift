@@ -63,7 +63,10 @@ final class PhoneApp {
         if !opened {
             opened = true
             shell.open()
-        } else { checkLogin() }
+        } else {
+            shell.comeBack()
+            checkLogin()
+        }
         recording?.appear()
         Task { await today.refresh() }
     }

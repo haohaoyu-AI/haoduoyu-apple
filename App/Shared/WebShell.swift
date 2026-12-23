@@ -21,6 +21,7 @@ final class WebShell: NSObject {
     /// App 自己正在录音。这时网页要用麦克风一律不给。
     @ObservationIgnored var microphoneTaken: () -> Bool = { false }
     @ObservationIgnored private var missing = false
+    @ObservationIgnored private var gone = false
     /// 第一次打开哪一页。
     @ObservationIgnored private var first = Site.home
 
@@ -44,6 +45,7 @@ final class WebShell: NSObject {
     func open() {
         phase = .loading
         missing = false
+        gone = false
         web.load(URLRequest(url: first))
     }
 
@@ -125,7 +127,17 @@ extension WebShell: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { failed(error) }
 
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { open() }
+    /// 系统把网页关了，锁屏录几个小时时很常见。App 在前面就马上重开，不在前面就等回来再说，省电。
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        #if os(iOS)
+        gone = UIApplication.shared.applicationState != .active
+        if gone { return }
+        #endif
+        open()
+    }
+
+    /// 回到前台。
+    func comeBack() { if gone { open() } }
 }
 
 struct ShellView: View {

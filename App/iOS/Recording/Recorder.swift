@@ -24,6 +24,7 @@ final class Recorder {
     private var watch: Task<Void, Never>?
     /// 被来电、闹钟这些打断的，等它们结束自己接着录。
     private var interrupted = false
+    private var stoppedAt = Date.now
     private var comeback: Task<Void, Never>?
     private var deaf = false
 
@@ -128,7 +129,7 @@ final class Recorder {
     private func keepWatch(_ writer: TakeWriter) {
         watch?.cancel()
         watch = Task { [weak self] in
-            var last = -1, quiet = 0, ticks = 0
+            var last = -1, quiet = 0, ticks = 0, warned = false
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self, self.writer === writer, !Task.isCancelled else { return }
@@ -138,6 +139,10 @@ final class Recorder {
                 if quiet == 5 { try? source.reconnect() }
                 if quiet >= 10 { return lost(Microphone.unplugged, comingBack: false) }
                 listenForSilence(now.silent)
+                if !warned, now.elapsed >= TakeStore.longest - 300_000 {
+                    warned = true
+                    reminders.say("快满 3 小时了，录满会自动结束并整理。")
+                }
                 ticks += 1
                 if ticks % 60 == 0 {
                     showBadge()
@@ -163,6 +168,7 @@ final class Recorder {
         guard let writer else { return }
         alarm = "录音已暂停。" + reason
         interrupted = comingBack
+        stoppedAt = .now
         writer.stop()
     }
 
@@ -178,8 +184,16 @@ final class Recorder {
                 guard let self, !Task.isCancelled, interrupted, liveID == id, !finishing else { return }
                 // 上一段还在收尾。
                 guard writer == nil else { continue }
-                if (try? open(id)) != nil { return }
+                let away = Int(Date.now.timeIntervalSince(stoppedAt))
+                guard (try? open(id)) != nil else { continue }
+                // 中间断过，要让人知道缺了多少。
+                _ = try? store.update(id) { $0.tip = "刚才中断了\(away < 60 ? " \(max(1, away)) 秒" : " \(away / 60) 分钟")，已自动接着录。" }
+                return changed()
             }
+            guard let self, !Task.isCancelled, interrupted, liveID == id else { return }
+            interrupted = false
+            rest(because: "录音已暂停。没能自动接上，请点「继续」。")
+            reminders.interrupted()
         }
     }
 

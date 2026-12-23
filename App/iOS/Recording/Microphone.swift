@@ -24,6 +24,7 @@ final class Microphone: SoundSource {
 
     private var engine = AVAudioEngine()
     private var hear: (@Sendable (AVAudioPCMBuffer) -> Void)?
+    private var repairs: Task<Void, Never>?
     /// 系统把声音收走了，还没还回来。
     private var taken = false
 
@@ -51,7 +52,7 @@ final class Microphone: SoundSource {
 
     func stop() {
         hear = nil
-        engine.inputNode.removeTap(onBus: 0)
+        repairs?.cancel()
         engine.stop()
         // 被打断时不能说“我用完了”，说了系统就不会再告诉我们打断结束。
         if !taken { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
@@ -78,8 +79,10 @@ final class Microphone: SoundSource {
             _ = old
         }
         engine = AVAudioEngine()
-        let input = engine.inputNode, format = input.outputFormat(forBus: 0)
-        guard let hear, let resampler = Resampler(from: format) else { throw TakeStore.Problem(text: Self.unplugged) }
+        // 麦克风没接好时格式是 0。拿不对的格式去装，系统会直接让 App 闪退，所以先核对。
+        let input = engine.inputNode, hardware = input.inputFormat(forBus: 0), format = input.outputFormat(forBus: 0)
+        guard let hear, hardware.sampleRate > 0, hardware.channelCount > 0, format.sampleRate == hardware.sampleRate,
+              let resampler = Resampler(from: format) else { throw TakeStore.Problem(text: Self.unplugged) }
         input.installTap(onBus: 0, bufferSize: 4096, format: format, block: Self.tap(resampler, hear))
         engine.prepare()
         try engine.start()
@@ -88,6 +91,20 @@ final class Microphone: SoundSource {
     /// 单独写成不属于主线程的函数：系统在自己的声音线程上调它，沾上主线程会当场闪退。
     nonisolated private static func tap(_ resampler: Resampler, _ hear: @escaping @Sendable (AVAudioPCMBuffer) -> Void) -> AVAudioNodeTapBlock {
         { sound, _ in if let ready = resampler.convert(sound) { hear(ready) } }
+    }
+
+    /// 插拔耳机、换音箱：新设备要一会儿才好，隔一下再试，共五次。放在 Task 里做，在通知里就地换掉引擎会卡死。
+    private func repair() {
+        guard hear != nil, !taken else { return }
+        repairs?.cancel()
+        repairs = Task { [weak self] in
+            for wait in [0, 300, 700, 1500, 3000] {
+                try? await Task.sleep(for: .milliseconds(wait))
+                guard let self, !Task.isCancelled, hear != nil, !taken else { return }
+                if (try? reconnect()) != nil { return }
+            }
+            self?.onLoss(Self.unplugged, false)
+        }
     }
 
     // MARK: 系统来的消息
@@ -110,11 +127,8 @@ final class Microphone: SoundSource {
             microphone.engine = AVAudioEngine()
             microphone.onLoss("手机的声音服务重启了，请点「继续」。", false)
         }
-        // 插拔耳机、换音箱：引擎会自己停，按新格式再接上。没停的不用管。
-        listen(.AVAudioEngineConfigurationChange) { microphone, _ in
-            guard microphone.hear != nil, !microphone.taken, !microphone.engine.isRunning else { return }
-            do { try microphone.reconnect() } catch { microphone.onLoss(Self.unplugged, false) }
-        }
+        // 引擎会自己停，按新格式再接上。没停的不用管。
+        listen(.AVAudioEngineConfigurationChange) { microphone, _ in if !microphone.engine.isRunning { microphone.repair() } }
     }
 
     /// 整个 App 只有一个麦克风，一直听着，不用收走。

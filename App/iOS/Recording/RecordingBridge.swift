@@ -18,7 +18,6 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
 
     // 网页这次绑定的是谁。三样齐全才算数。
     private var account = "", person = "", grant = ""
-    private var binding = 0
     private var asking = false
     /// 让网页把录音界面展开，比如从提醒点进来、或录音意外停了。
     private var showRecorder = false
@@ -66,18 +65,13 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
     // MARK: 现在是谁
 
     private func bind(_ command: Reply) {
-        binding += 1
-        let ticket = binding
-        Task {
-            // 网页说的账号，要和它自己存的登录身份对得上。
-            let value = try? await web.callAsyncJavaScript("return window.__recordingOwner?.() ?? ''", contentWorld: .page) as? String
-            guard ticket == binding, onSite else { return }
-            guard let value, value.wholeMatch(of: /[0-9a-f]{64}/) != nil else { return signOut() }
-            person = value
-            account = command.text("account")
-            grant = command.text("scope")
-            settle(offline: command.flag("offline"))
-        }
+        // 网页说的账号，要和它自己存的登录身份对得上。
+        let owner = command.text("pageOwner")
+        guard owner.wholeMatch(of: /[0-9a-f]{64}/) != nil else { return signOut() }
+        person = owner
+        account = command.text("account")
+        grant = command.text("scope")
+        settle(offline: command.flag("offline"))
     }
 
     private var claimed: String { Uploader.owner(origin: SiteClient(origin: Site.origin.absoluteString).origin, account: account, recordingScope: person, grant: grant) }
@@ -110,7 +104,6 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
     }
 
     func signOut() {
-        binding += 1
         account = ""
         person = ""
         grant = ""
@@ -135,7 +128,7 @@ final class RecordingBridge: NSObject, WKScriptMessageHandler {
         if action == "logout" { return signOut() }
         // 录音界面盖着整个屏幕时，从左边缘滑一下不能把底下的网页滑走。
         if action == "overlay" { return web.allowsBackForwardNavigationGestures = !command.flag("open") }
-        guard bound else { return }
+        guard bound, command.text("pageOwner") == person else { return }
         if action == "snapshot" {
             if command.flag("level") { pushLevels() } else { levels?.cancel() }
             return report()

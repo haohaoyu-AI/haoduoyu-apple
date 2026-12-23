@@ -39,6 +39,8 @@ final class TakeWriter: @unchecked Sendable {
     private var level = 0
     private var silent = 0
     private var ended = false
+    /// 写坏过。流水账末尾可能有半条，后面不能再接着写，留给 recover 去收。
+    private var broken = false
 
     /// 接着已经存好的部分往下录。录之前要先 recover 过。
     init(store: TakeStore, id: String, onEnd: @escaping @Sendable (Ending) -> Void) throws {
@@ -84,7 +86,8 @@ final class TakeWriter: @unchecked Sendable {
             samples += Int(sound.frameLength)
             if let ending = try keep(fresh) { return finish(ending) }
         } catch {
-            return finish(.problem("录音中断，检查麦克风和可用空间后可继续"))
+            broken = true
+            return finish(.problem(store.freeSpace < TakeStore.spaceToContinue ? "空间不足，请腾出空间后继续" : "录音中断，检查麦克风和可用空间后可继续"))
         }
         level = max(Self.level(sound), level * 7 / 8)
         silent = Self.isDead(sound) ? silent + Int(sound.frameLength) / (AACEncoder.sampleRate / 1000) : 0
@@ -130,14 +133,20 @@ final class TakeWriter: @unchecked Sendable {
         guard !ended else { return }
         ended = true
         var result = ending
-        do {
-            _ = try keep(encoder.encode(nil))
-            if !packets.isEmpty { try seal(max(1, elapsed - (store.read(id)?.saved ?? 0))) }
-        } catch {
+        do { try wrapUp() } catch {
             if case .problem = ending {} else { result = .problem("录音末尾未能保存，请检查手机空间") }
         }
         shared.withLock { $0.level = 0 }
         onEnd(result)
+    }
+
+    private func wrapUp() throws {
+        guard !broken else {
+            try journal?.close()
+            return
+        }
+        _ = try keep(encoder.encode(nil))
+        if !packets.isEmpty { try seal(max(1, elapsed - (store.read(id)?.saved ?? 0))) }
     }
 
     private static func isDead(_ sound: AVAudioPCMBuffer) -> Bool {

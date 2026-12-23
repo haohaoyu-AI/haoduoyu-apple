@@ -3,7 +3,14 @@
   if (window !== top || location.origin !== {ORIGIN} || Object.hasOwn(window, 'HaoduoyuApp')) return;
   const handler = window.webkit?.messageHandlers?.haoduoyu;
   if (!handler) return;
-  Object.defineProperty(window, 'HaoduoyuVoicePort', {value: Object.freeze({postMessage: text => handler.postMessage(String(text))})});
+  // 每条消息都带上发出那一刻网页里登录的是谁，App 不用再回头问一次：回头问可能正赶上网页重开，问不到不等于退出了。
+  Object.defineProperty(window, 'HaoduoyuVoicePort', {value: Object.freeze({
+    postMessage(text) {
+      let fields;
+      try { fields = JSON.parse(text); } catch { return; }
+      if (fields && typeof fields === 'object') handler.postMessage(JSON.stringify({...fields, pageOwner: window.__recordingOwner?.() ?? ''}));
+    },
+  })});
   Object.defineProperty(window, 'HaoduoyuApp', {value: Object.freeze({
     version: {VERSION}, buildTime: {BUILT}, releaseTime: {BUILT}, platform: 'ios',
     // 长录音归 App。按住说话用网站自己的录法，本机字幕还没做。
