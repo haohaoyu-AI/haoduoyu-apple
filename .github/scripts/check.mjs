@@ -109,8 +109,11 @@ function phoneDriver({udid, label}, shots) {
         console.log(output.split('\n').filter(line => /^\s+t =\s|error:|^Test Case|^\*\* /.test(line)).slice(-200).join('\n'));
         throw new Error(`${test} 没走通：${output.match(/error: .*? : (.*)/)?.[1] ?? oneLine(error)}`);
       } finally {
-        const folder = join(await simctl('get_app_container', udid, 'xyz.haoduoyu.apple.walk.xctrunner', 'data').catch(() => ''), 'Documents/walk');
+        const home = await simctl('get_app_container', udid, 'xyz.haoduoyu.apple.walk.xctrunner', 'data').catch(() => '');
+        const folder = join(home, 'Documents/walk');
         for (const name of await readdir(folder).catch(() => [])) await copyFile(join(folder, name), join(shots, prefix + name));
+        // 取走就清掉：下一次带回来的只是那一次的，不会把别的步骤存的也算到它头上。
+        if (home) await rm(folder, {recursive: true, force: true}).catch(() => {});
       }
     },
     picture: name => run('xcrun', ['simctl', 'io', udid, 'screenshot', join(shots, name + '.png')], limit(3)),

@@ -33,7 +33,7 @@ export const todayStages = [
       await ask(post(`/focus/sessions/${session.id}/finish`, {version: session.version, device: '苹果手机'}));
       await until('专注结束', async () => !(await device.today()).focus);
     }},
-  {name: '12-home-screen', after: '11-today', title: '桌面上放一个小组件，点圆圈勾完成（试验）', trial: true,
+  {name: '12-home-screen', after: '11-today', title: '桌面上放一个小组件，点圆圈勾完成，再开始专注（试验）', trial: true,
     async act({ask, picture, device, site, until, relaunch}) {
       // 看请求自称是谁，就知道是谁发的：小组件自称 HaoduoyuWidgets，App 自称转过码的“好多鱼”，网页自称 Mozilla。
       const sent = (mark, who, wanted) => {
