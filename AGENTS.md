@@ -16,10 +16,12 @@
 
 ## 没做完的
 
-1. **真麦克风那一步走查（`10-microphone`）。** 在 `main` 上写好了，但从没走起来过：云端机器上没有 `SwitchAudioSource` 和 `sox`，`verify.yml` 里“准备虚拟麦克风”每次都失败，又标了 `continue-on-error`，所以任务照样是绿的，`result.json` 里少了这一步也没人发现。
-   - 已经做的：`claude/determined-hopper-v0c8me` 上加了 `.github/scripts/virtual-mic.sh`，把工具和虚拟声卡装齐，再让电脑自己放、自己听一遍。第一轮是 run 51537623190，写这一页时还没跑完。
-   - 接下来：看那一轮的日志，走不通就修。走通以后，把摸底用的打印和“连录三遍”去掉；让它没走成时结果页上看得见，不能再悄悄少一步；README 照实改；最后推一次不带标记的提交，五项都过，再打开两份 iOS 的 `result.json` 核对。
-   - 真做不成，就在 README 里写明云端不验这一步。
+1. **真麦克风那一步走查（`10-microphone`），只差一小步。** 在 `main` 上写好了，但从没走起来过：云端机器上没有 `SwitchAudioSource` 和 `sox`，`verify.yml` 里“准备虚拟麦克风”每次都失败，又标了 `continue-on-error`，所以任务照样是绿的，`result.json` 里少了这一步也没人发现。`claude/determined-hopper-v0c8me` 上加了 `.github/scripts/virtual-mic.sh`，把缺的装齐，试了一轮（run 51537623190）：
+   - **不用重启。** 两样工具和虚拟声卡 BlackHole 都装得上，`sudo killall coreaudiod` 以后马上认得出声卡。电脑自己放、自己听，声音一点不差。
+   - **iOS 27 的模拟器真的听到了声音**，响度对得上，切到后台 30 秒也一直在录。
+   - **但还没通过。** 547 处里 77 处没声、3 处音高不对，记下来的前 40 处全在开头 4 秒。看日志的时间，录音开始以后，电脑过了大约 7 秒才真正出声：机器很忙，放声音的程序启动慢。所以多半是检查的先后不对，不是麦克风那段代码坏了。这是推断，还没改过再验。
+   - iOS 26 的结果写这一页时还没出来。
+   - **接下来：** 改 `record.mjs`，开头还没出声的那一截不算，从听到声音起再要求录满 40 秒、断音不超过 2%。通过以后，把摸底用的打印和“连录三遍”去掉；让它没走成时结果页上看得见，不能再悄悄少一步；README 照实改；最后推一次不带标记的提交，五项都过，再打开两份 iOS 的 `result.json` 核对。
 2. **iOS 走查偶尔停在登录框。** run 51530101994 的 iOS 26：`9-signed-out` 里退出再登回来，下一步 `11-today` 重开 App，却要重新登录。还没查。可能的原因（没验证）：网页引擎要等 App 退到后台才把登录凭证写进磁盘，`check.mjs` 只在 `1-login` 走完时先退到后台再关，`9-signed-out` 走完是直接关掉的。
 3. **发布到 iPhone。** 要主人先注册苹果开发者，照 [docs/装到iPhone.md](docs/装到iPhone.md) 做。`.github/apple-team` 里现在是十个 0，填上团队编号以前，`release.yml` 只试打包，不上传。
 4. **Mac 版没有安装包。** `release.yml` 只管 iPhone。Mac 上还没做的功能在 README 里列着。
