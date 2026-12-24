@@ -1,0 +1,1 @@
+2026-12-24 10:11:59.319 xcodebuild[1826:10969]  IDEDownloadableMetalToolchainCoordinator: Failed to remount the Metal Toolchain: Mount failed because of dissent: Mount is still un use. Reason: a device is (already) in use (kDAReturnBusy)
