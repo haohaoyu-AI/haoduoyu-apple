@@ -144,11 +144,10 @@ jobs:
       - name: 准备测试域名
         if: ${{ !cancelled() && matrix.mode == 'ios' && steps.debug.outcome == 'success' }}
         run: bash .github/scripts/test-domain.sh
-      # 云端机器没有麦克风。装一块虚拟声卡，电脑放什么，模拟器的麦克风就听见什么。装不上就不走那一步，别的照验。
+      # 装不上，这一项就算没过，别的步骤照走。以前标着“没成也不管”，结果真麦克风那一步一直没走，谁也没发现。
       - name: 准备虚拟麦克风
         if: ${{ !cancelled() && matrix.mode == 'ios' && steps.debug.outcome == 'success' }}
-        continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 5
         run: bash .github/scripts/virtual-mic.sh
       - name: 登录、重开、断网重开、录音
         if: ${{ !cancelled() && steps.debug.outcome == 'success' }}

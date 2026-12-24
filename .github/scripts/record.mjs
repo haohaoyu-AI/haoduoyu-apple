@@ -2,7 +2,7 @@
 // 网站收到的每一段，都和手机里的原声逐字节比。
 import {execFile, spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {readFile, stat} from 'node:fs/promises';
+import {readFile, stat, writeFile} from 'node:fs/promises';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {promisify} from 'node:util';
 
@@ -13,6 +13,7 @@ const tap = selector => `const button = document.querySelector(${JSON.stringify(
 const look = `const bar = document.querySelector('#phone-pause'), read = selector => bar?.querySelector(selector)?.textContent ?? '';
   return {open: Boolean(bar), seconds: read('strong').split(':').reduce((sum, part) => sum * 60 + Number(part), 0), tip: read('span'),
     button: read('[data-phone=pause]'), choice: document.querySelector('#phone-choice')?.innerText ?? '', login: Boolean(document.querySelector('#login-form')),
+    loud: [...document.querySelectorAll('#phone-level i')].some(line => parseFloat(line.style.height) > 10),
     look: bar ? {clock: getComputedStyle(bar.querySelector(':scope > strong')).fontSize, header: getComputedStyle(bar.querySelector('header')).display,
       key: getComputedStyle(bar.querySelector('[data-phone=pause]')).width, top: bar.querySelector('header').getBoundingClientRect().top} : null};`;
 const command = (action, id) => `window.HaoduoyuVoicePort.postMessage(JSON.stringify({type: 'lecture', action: '${action}', id: '${id}'})); return true;`;
@@ -68,26 +69,30 @@ async function decode(file) {
   return {seconds: samples.length / 16000, blocks};
 }
 
-/** 真麦克风那一步放的是 440 赫兹：哪里没声，哪里音高不对。odd 是出毛病的地方：第几秒、多响、过零几次。 */
-async function listen(file) {
-  const {seconds, blocks} = await decode(file), middle = blocks.slice(1, -1), loud = middle.map(block => Math.round(block.loud));
-  return {seconds, windows: middle.length, silent: middle.filter(block => block.loud < 100).length,
-    wrong: middle.filter(block => block.loud >= 100 && Math.abs(block.crossings - 88) > 6).length,
-    loud: [Math.min(...loud), Math.max(...loud)],
-    odd: middle.map((block, index) => [(index + 1) / 10, Math.round(block.loud), block.crossings]).filter(([, loud, crossings]) => loud < 100 || Math.abs(crossings - 88) > 6).slice(0, 40)};
+/** 写一段 440 赫兹的声音，够放一刻钟。 */
+async function writeTone(file) {
+  const rate = 48_000, sound = Int16Array.from({length: rate * 900}, (_, index) => 16_000 * Math.sin(2 * Math.PI * 440 * index / rate)), head = Buffer.alloc(44);
+  head.write('RIFF    WAVEfmt ');
+  head.writeUInt32LE(36 + sound.byteLength, 4);
+  // 16 位单声道：说明有 16 字节长，没压缩，一个声道，采样率，每秒几个字节，每次采样几个字节，几位。
+  head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(rate, 24); head.writeUInt32LE(rate * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34);
+  head.write('data', 36);
+  head.writeUInt32LE(sound.byteLength, 40);
+  await writeFile(file, Buffer.concat([head, Buffer.from(sound.buffer)]));
 }
 
-/** 摸底用：没走通时，把录音界面、两边系统的声音日志都记下来。 */
-async function inquire({ask, device}) {
-  const tell = async (what, find) => console.log(`${what}：${await find().catch(error => '没看到，' + String(error?.message ?? error).slice(0, 300))}`);
-  const lines = async (count, ...command) => '\n' + (await run(command[0], command.slice(1), {maxBuffer: 256 * 1024 * 1024, timeout: 120_000}).then(out => out.stdout, error => (error.stdout ?? '') + error.message)).split('\n').slice(-count).join('\n');
-  await tell('录音界面', async () => JSON.stringify(await ask(look)));
-  await tell('手机里存的', async () => JSON.stringify(await device.takes()));
-  await tell('电脑的输入和输出', () => lines(5, 'bash', '-c', 'SwitchAudioSource -c -t input; SwitchAudioSource -c -t output'));
-  await tell('模拟器里的日志', () => lines(120, 'xcrun', 'simctl', 'spawn', 'booted', 'log', 'show', '--last', '3m', '--style', 'compact', '--predicate',
-    'process == "Haoduoyu" AND (subsystem CONTAINS[c] "audio" OR subsystem CONTAINS[c] "avf" OR subsystem CONTAINS[c] "tcc" OR category CONTAINS[c] "audio")'));
-  await tell('电脑上的日志', () => lines(80, 'log', 'show', '--last', '3m', '--style', 'compact', '--predicate',
-    '(process CONTAINS[c] "SimAudio" OR process CONTAINS[c] "SimulatorTrampoline" OR process == "coreaudiod" OR process == "tccd") AND (messageType == error OR messageType == fault OR eventMessage CONTAINS[c] "BlackHole" OR eventMessage CONTAINS[c] "Microphone")'));
+/**
+ * 真麦克风那一步放的是 440 赫兹：哪里没声，哪里音高不对。lead 是开头几秒还没出声，不算毛病：机器忙，电脑放声音会慢几秒。
+ * odd 是出毛病的地方：第几秒、多响、过零几次。
+ */
+async function listen(file) {
+  const {seconds, blocks} = await decode(file), first = blocks.findIndex(block => block.loud >= 100);
+  must(first >= 0, `录了 ${seconds} 秒，一点声音也没有`);
+  // 刚出声的那一小块和最后一小块多半是半截的，不查。
+  const rows = blocks.map((block, index) => ({at: index / 10, loud: Math.round(block.loud), crossings: block.crossings})).slice(first + 1, -1);
+  const silent = rows.filter(row => row.loud < 100), wrong = rows.filter(row => row.loud >= 100 && Math.abs(row.crossings - 88) > 6);
+  return {seconds, lead: first / 10, windows: rows.length, silent: silent.length, wrong: wrong.length, odd: [...silent, ...wrong].slice(0, 20)};
 }
 
 /**
@@ -113,12 +118,15 @@ async function track(file) {
 
 const microphone = (name, after) => ({name, after, title: '真的麦克风代码：切到后台接着录，声音不断',
   async act(tools) {
-    const {ask, picture, device} = tools;
-    const player = spawn('afplay', [process.env.HDY_LOOPBACK], {stdio: ['ignore', 'inherit', 'inherit']});
-    player.once('exit', (code, signal) => console.log('放声音的停了：' + (signal ?? code)));
+    must(process.env.HDY_LOOPBACK, '虚拟麦克风没装好，这一步没有走');
+    const {ask, until, picture, device} = tools;
+    await writeTone('tone.wav');
+    const player = spawn('afplay', ['tone.wav'], {stdio: ['ignore', 'inherit', 'inherit']});
     try {
       await start(tools);
-      await recorded(tools, 5);
+      // 音量条动了，才是模拟器真的听到了电脑放的声音。
+      const {seconds} = await until('录音界面的音量条动起来', async () => { const now = await ask(look); return now.loud && now; });
+      await recorded(tools, seconds + 5);
       await picture('10-microphone');
       const [take] = await device.takes(), journal = device.recording(take.id, '1.aac-packets');
       await device.leave();
@@ -126,21 +134,16 @@ const microphone = (name, after) => ({name, after, title: '真的麦克风代码
       const before = (await stat(journal)).size;
       await sleep(30_000);
       const after = (await stat(journal)).size;
-      console.log(`切到后台 30 秒，多了 ${after - before} 字节`);
-      // 每秒 15.6 个包、每个包 256 字节上下，30 秒大约 120 KB。
+      // 有声音时每秒 3400 字节上下，30 秒大约 100 KB；没声的话几乎不长。
       must(after - before > 60_000, `切到后台以后没在录：30 秒只多了 ${after - before} 字节`);
       await device.back();
       await finish(tools);
       const [done] = await device.takes(), heard = await listen(device.recording(take.id, '1.m4a'));
       console.log('麦克风录到的：' + JSON.stringify(heard));
       must(Math.abs(heard.seconds * 1000 - done.parts[0].duration) < 200, `时长对不上：记的 ${done.parts[0].duration}，文件 ${heard.seconds * 1000}`);
-      must(heard.seconds > 40, `只录到 ${heard.seconds} 秒`);
+      must(heard.windows > 400, `听到声音以后只录到 ${heard.windows / 10} 秒`);
       must(heard.silent + heard.wrong <= heard.windows * 0.02, `有断音或杂音：${heard.silent} 处没声，${heard.wrong} 处音高不对，共 ${heard.windows} 处`);
       await ask(command('delete', take.id));
-    } catch (error) {
-      console.log('没走通：' + error.message);
-      await inquire(tools);
-      throw error;
     } finally { player.kill(); }
   }});
 
@@ -280,6 +283,6 @@ export const recordingStages = [
       await until('删掉', async () => !(await device.takes()).some(take => take.id === kept.id));
       await ask(`location.assign('/?page=todos'); return true;`);
     }},
-  // 云端机器装了虚拟声卡才有这一步：电脑放出来的声音就是模拟器麦克风听到的。摸底时一轮录三遍，看稳不稳。
-  ...(process.env.HDY_LOOPBACK ? [microphone('10-microphone', '9-signed-out'), microphone('10-microphone-b', '10-microphone'), microphone('10-microphone-c', '10-microphone-b')] : []),
+  // 电脑放出来的声音就是模拟器麦克风听到的，见 virtual-mic.sh。先一轮录三遍，看稳不稳。
+  microphone('10-microphone', '9-signed-out'), microphone('10-microphone-b', '10-microphone'), microphone('10-microphone-c', '10-microphone-b'),
 ];
