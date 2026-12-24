@@ -5,8 +5,6 @@ set -euo pipefail
 export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
 card='BlackHole 2ch'
 brew install --quiet switchaudio-osx
-# 摸底用：电脑自己也录一份，和手机里的对照。
-brew install --quiet sox
 brew install --quiet blackhole-2ch
 sudo killall coreaudiod
 for _ in $(seq 30); do

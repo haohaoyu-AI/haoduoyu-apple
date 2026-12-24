@@ -54,7 +54,7 @@ async function arrived({site, until}, take) {
 
 /** 解开录音，切成一个个十分之一秒，数每一小块过零几次（音高乘 0.2），多响。 */
 async function decode(file) {
-  await run('afconvert', ['-f', 'WAVE', '-d', 'LEI16@16000', '-c', '1', file, 'heard.wav']);
+  await run('afconvert', ['-f', 'WAVE', '-d', 'LEI16@16000', file, 'heard.wav']);
   const bytes = await readFile('heard.wav'), data = bytes.indexOf('data') + 8;
   const samples = new Int16Array(bytes.buffer.slice(bytes.byteOffset + data, bytes.byteOffset + bytes.length - (bytes.length - data) % 2));
   const blocks = [];
@@ -84,15 +84,16 @@ async function writeTone(file) {
 
 /**
  * 真麦克风那一步放的是 440 赫兹：哪里没声，哪里音高不对。lead 是开头几秒还没出声，不算毛病：机器忙，电脑放声音会慢几秒。
- * odd 是出毛病的地方：第几秒、多响、过零几次。
+ * switches 是切走、回来那两下的起止（秒）。云端机器那时最忙，整台会卡一下，电脑自己同时录的也断，所以和平稳录着的时候分开算。
  */
-async function listen(file) {
+async function listen(file, switches) {
   const {seconds, blocks} = await decode(file), first = blocks.findIndex(block => block.loud >= 100);
   must(first >= 0, `录了 ${seconds} 秒，一点声音也没有`);
   // 刚出声的那一小块和最后一小块多半是半截的，不查。
   const rows = blocks.map((block, index) => ({at: index / 10, loud: Math.round(block.loud), crossings: block.crossings})).slice(first + 1, -1);
-  const silent = rows.filter(row => row.loud < 100), wrong = rows.filter(row => row.loud >= 100 && Math.abs(row.crossings - 88) > 6);
-  return {seconds, lead: first / 10, windows: rows.length, silent: silent.length, wrong: wrong.length, odd: [...silent, ...wrong].slice(0, 20)};
+  const bad = rows.filter(row => row.loud < 100 || Math.abs(row.crossings - 88) > 6), busy = ({at}) => switches.some(([from, to]) => at >= from && at <= to);
+  return {seconds, lead: first / 10, windows: rows.length, steady: rows.filter(row => !busy(row)).length,
+    steadyBad: bad.filter(row => !busy(row)).length, switchBad: switches.map(([from, to]) => bad.filter(({at}) => at >= from && at <= to).length), bad: bad.slice(0, 20)};
 }
 
 /**
@@ -115,45 +116,6 @@ async function track(file) {
   }
   return {seconds, start: best.start, worst};
 }
-
-const microphone = (name, after) => ({name, after, title: '真的麦克风代码：切到后台接着录，声音不断',
-  async act(tools) {
-    must(process.env.HDY_LOOPBACK, '虚拟麦克风没装好，这一步没有走');
-    const {ask, until, picture, device} = tools;
-    await writeTone('tone.wav');
-    const player = spawn('afplay', ['tone.wav'], {stdio: ['ignore', 'inherit', 'inherit']});
-    // 摸底用：电脑自己同时录一份。两边同一刻没声，是放声音的断了；只有手机里没声，才是手机那边丢的。
-    const clock = {}, mark = what => { clock[what] = Date.now(); };
-    const twin = spawn('sox', ['-q', '-t', 'coreaudio', 'BlackHole 2ch', 'host.wav'], {stdio: ['ignore', 'inherit', 'inherit']}), twinGone = new Promise(done => twin.once('exit', done));
-    mark('host');
-    try {
-      await start(tools);
-      // 音量条动了，才是模拟器真的听到了电脑放的声音。
-      const {seconds} = await until('录音界面的音量条动起来', async () => { const now = await ask(look); return now.loud && now; });
-      await recorded(tools, seconds + 5);
-      await picture('10-microphone');
-      const [take] = await device.takes(), journal = device.recording(take.id, '1.aac-packets');
-      mark('leaving'); await device.leave(); mark('left');
-      await sleep(5000);
-      const before = (await stat(journal)).size;
-      await sleep(30_000);
-      const after = (await stat(journal)).size;
-      // 有声音时每秒 3400 字节上下，30 秒大约 100 KB；没声的话几乎不长。
-      must(after - before > 60_000, `切到后台以后没在录：30 秒只多了 ${after - before} 字节`);
-      mark('returning'); await device.back(); mark('back');
-      await finish(tools);
-      twin.kill('SIGINT'); await twinGone;
-      const at = Object.fromEntries(Object.entries(clock).map(([what, time]) => [what, (time - take.startedAt) / 1000]));
-      console.log('时刻（从录音开始算，秒）：' + JSON.stringify(at));
-      console.log('电脑自己录到的（从 host 那一刻算）：' + JSON.stringify(await listen('host.wav')));
-      const [done] = await device.takes(), heard = await listen(device.recording(take.id, '1.m4a'));
-      console.log('麦克风录到的：' + JSON.stringify(heard));
-      must(Math.abs(heard.seconds * 1000 - done.parts[0].duration) < 200, `时长对不上：记的 ${done.parts[0].duration}，文件 ${heard.seconds * 1000}`);
-      must(heard.windows > 400, `听到声音以后只录到 ${heard.windows / 10} 秒`);
-      must(heard.silent + heard.wrong <= heard.windows * 0.02, `有断音或杂音：${heard.silent} 处没声，${heard.wrong} 处音高不对，共 ${heard.windows} 处`);
-      await ask(command('delete', take.id));
-    } finally { player.kill(); twin.kill('SIGINT'); }
-  }});
 
 export const recordingStages = [
   {name: '6-record', after: '2-reopen', title: '录音：暂停、继续、完成，每 5 分钟存一段', sound: 20,
@@ -291,6 +253,40 @@ export const recordingStages = [
       await until('删掉', async () => !(await device.takes()).some(take => take.id === kept.id));
       await ask(`location.assign('/?page=todos'); return true;`);
     }},
-  // 电脑放出来的声音就是模拟器麦克风听到的，见 virtual-mic.sh。先一轮录三遍，看稳不稳。
-  microphone('10-microphone', '9-signed-out'), microphone('10-microphone-b', '9-signed-out'), microphone('10-microphone-c', '9-signed-out'),
+  // 电脑放出来的声音就是模拟器麦克风听到的，见 virtual-mic.sh。声卡没装好也列在清单里，算没过，不能悄悄少一步。
+  {name: '10-microphone', after: '9-signed-out', title: '真的麦克风代码：切到后台接着录，声音不断',
+    async act(tools) {
+      must(process.env.HDY_LOOPBACK, '虚拟麦克风没装好，这一步没有走');
+      const {ask, until, picture, device} = tools;
+      await writeTone('tone.wav');
+      const player = spawn('afplay', ['tone.wav'], {stdio: ['ignore', 'inherit', 'inherit']});
+      try {
+        await start(tools);
+        // 音量条动了，才是模拟器真的听到了电脑放的声音。
+        const {seconds} = await until('录音界面的音量条动起来', async () => { const now = await ask(look); return now.loud && now; });
+        await recorded(tools, seconds + 5);
+        await picture('10-microphone');
+        const [take] = await device.takes(), journal = device.recording(take.id, '1.aac-packets'), now = () => (Date.now() - take.startedAt) / 1000;
+        const leaving = now();
+        await device.leave();
+        const left = now();
+        await sleep(5000);
+        const before = (await stat(journal)).size;
+        await sleep(30_000);
+        const after = (await stat(journal)).size;
+        // 有声音时每秒 3400 字节上下，30 秒大约 100 KB；没声的话几乎不长。
+        must(after - before > 60_000, `切到后台以后没在录：30 秒只多了 ${after - before} 字节`);
+        const returning = now();
+        await device.back();
+        const back = now();
+        await finish(tools);
+        const [done] = await device.takes(), heard = await listen(device.recording(take.id, '1.m4a'), [[leaving - 1, left + 3], [returning - 1, back + 3]]);
+        console.log('麦克风录到的：' + JSON.stringify(heard));
+        must(Math.abs(heard.seconds * 1000 - done.parts[0].duration) < 200, `时长对不上：记的 ${done.parts[0].duration}，文件 ${heard.seconds * 1000}`);
+        must(heard.windows > 400 && heard.steady > 300, `听到声音以后只录到 ${heard.windows / 10} 秒，平稳的 ${heard.steady / 10} 秒`);
+        must(heard.steadyBad <= heard.steady * 0.02, `平稳录着的时候有断音或杂音：${heard.steadyBad} 处，共 ${heard.steady} 处`);
+        must(heard.switchBad.every(count => count <= 20), `切走或回来那一下缺了 2 秒以上：${heard.switchBad.map(count => count / 10).join(' 秒、')} 秒`);
+        await ask(command('delete', take.id));
+      } finally { player.kill(); }
+    }},
 ];
