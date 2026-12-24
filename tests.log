@@ -1,0 +1,211 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project Haoduoyu.xcodeproj -scheme CoreTests -destination platform=macOS -derivedDataPath tests
+
+Test Suite 'All tests' started at 2026-12-24 00:38:50.032.
+Test Suite 'CoreTests.xctest' started at 2026-12-24 00:38:50.034.
+Test Suite 'AudioTests' started at 2026-12-24 00:38:50.036.
+Test Case '-[CoreTests.AudioTests testAnExistingJournalIsNeverOverwritten]' started.
+Test Case '-[CoreTests.AudioTests testAnExistingJournalIsNeverOverwritten]' passed (0.013 seconds).
+Test Case '-[CoreTests.AudioTests testCuttingTheStreamIntoTwoFilesLosesNothing]' started.
+Test Case '-[CoreTests.AudioTests testCuttingTheStreamIntoTwoFilesLosesNothing]' passed (0.258 seconds).
+Test Case '-[CoreTests.AudioTests testEncodedToneComesBackWithTheRightLengthLoudnessAndPitch]' started.
+Test Case '-[CoreTests.AudioTests testEncodedToneComesBackWithTheRightLengthLoudnessAndPitch]' passed (0.203 seconds).
+Test Case '-[CoreTests.AudioTests testFiveMinutesStaySmall]' started.
+Test Case '-[CoreTests.AudioTests testFiveMinutesStaySmall]' passed (2.894 seconds).
+Test Case '-[CoreTests.AudioTests testJournalStopsAtDamagedBytesInsteadOfCrashing]' started.
+Test Case '-[CoreTests.AudioTests testJournalStopsAtDamagedBytesInsteadOfCrashing]' passed (0.005 seconds).
+Test Case '-[CoreTests.AudioTests testJournalSurvivesBeingCutAnywhereInTheLastPacket]' started.
+Test Case '-[CoreTests.AudioTests testJournalSurvivesBeingCutAnywhereInTheLastPacket]' passed (0.071 seconds).
+Test Suite 'AudioTests' passed at 2026-12-24 00:38:53.510.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 3.444 (3.474) seconds
+Test Suite 'ResamplerTests' started at 2026-12-24 00:38:53.512.
+Test Case '-[CoreTests.ResamplerTests testEveryMicrophoneFormatBecomesTheSameTone]' started.
+Test Case '-[CoreTests.ResamplerTests testEveryMicrophoneFormatBecomesTheSameTone]' passed (1.424 seconds).
+Test Suite 'ResamplerTests' passed at 2026-12-24 00:38:54.937.
+	 Executed 1 test, with 0 failures (0 unexpected) in 1.424 (1.426) seconds
+Test Suite 'TakeTests' started at 2026-12-24 00:38:54.938.
+Test Case '-[CoreTests.TakeTests testAFullDiskStopsTheRecordingWithoutLosingWhatWasHeard]' started.
+2026-12-24 00:38:54.944484+0000 xctest[2348:12375] [Metadata] unable to get a dev_t for store 1795162192.
+Test Case '-[CoreTests.TakeTests testAFullDiskStopsTheRecordingWithoutLosingWhatWasHeard]' passed (5.002 seconds).
+Test Case '-[CoreTests.TakeTests testAnotherAccountSeesAndTouchesNothing]' started.
+Test Case '-[CoreTests.TakeTests testAnotherAccountSeesAndTouchesNothing]' passed (0.091 seconds).
+Test Case '-[CoreTests.TakeTests testBeijingDayIgnoresTheTimeZoneOfThePhone]' started.
+Test Case '-[CoreTests.TakeTests testBeijingDayIgnoresTheTimeZoneOfThePhone]' passed (0.002 seconds).
+Test Case '-[CoreTests.TakeTests testBeingKilledLosesAtMostTheLastSecond]' started.
+Test Case '-[CoreTests.TakeTests testBeingKilledLosesAtMostTheLastSecond]' passed (6.023 seconds).
+Test Case '-[CoreTests.TakeTests testDeletingWaitsForTheSiteOnceItMayKnowTheTake]' started.
+Test Case '-[CoreTests.TakeTests testDeletingWaitsForTheSiteOnceItMayKnowTheTake]' passed (0.057 seconds).
+Test Case '-[CoreTests.TakeTests testElevenMinutesBecomeThreePlayableParts]' started.
+Test Case '-[CoreTests.TakeTests testElevenMinutesBecomeThreePlayableParts]' passed (15.094 seconds).
+Test Case '-[CoreTests.TakeTests testFinishInterruptedByAKillIsCompletedOnTheNextOpen]' started.
+Test Case '-[CoreTests.TakeTests testFinishInterruptedByAKillIsCompletedOnTheNextOpen]' passed (0.172 seconds).
+Test Case '-[CoreTests.TakeTests testLevelIgnoresAConstantOffset]' started.
+Test Case '-[CoreTests.TakeTests testLevelIgnoresAConstantOffset]' passed (0.003 seconds).
+Test Case '-[CoreTests.TakeTests testOldRecordsWithoutNewFieldsStillOpen]' started.
+Test Case '-[CoreTests.TakeTests testOldRecordsWithoutNewFieldsStillOpen]' passed (0.008 seconds).
+Test Case '-[CoreTests.TakeTests testOnlyAFinishedTakeCanBeClassified]' started.
+Test Case '-[CoreTests.TakeTests testOnlyAFinishedTakeCanBeClassified]' passed (0.048 seconds).
+Test Case '-[CoreTests.TakeTests testPausingAndContinuingKeepsOneTimeline]' started.
+Test Case '-[CoreTests.TakeTests testPausingAndContinuingKeepsOneTimeline]' passed (0.224 seconds).
+Test Case '-[CoreTests.TakeTests testRecoveryAcceptsEveryPlaceSealingCanStop]' started.
+Test Case '-[CoreTests.TakeTests testRecoveryAcceptsEveryPlaceSealingCanStop]' passed (0.459 seconds).
+Test Case '-[CoreTests.TakeTests testStoppingRightAtTheFiveMinuteMarkCanAlwaysBeFinished]' started.
+Test Case '-[CoreTests.TakeTests testStoppingRightAtTheFiveMinuteMarkCanAlwaysBeFinished]' passed (11.423 seconds).
+Test Case '-[CoreTests.TakeTests testStrangeIdentifiersNeverReachTheDisk]' started.
+Test Case '-[CoreTests.TakeTests testStrangeIdentifiersNeverReachTheDisk]' passed (0.009 seconds).
+Test Case '-[CoreTests.TakeTests testThreeHoursIsTheEnd]' started.
+Test Case '-[CoreTests.TakeTests testThreeHoursIsTheEnd]' passed (0.154 seconds).
+Test Suite 'TakeTests' passed at 2026-12-24 00:39:33.719.
+	 Executed 15 tests, with 0 failures (0 unexpected) in 38.770 (38.781) seconds
+Test Suite 'TodayTests' started at 2026-12-24 00:39:33.719.
+Test Case '-[CoreTests.TodayTests testAClockSetBackDoesNotFreezeTheWidget]' started.
+Test Case '-[CoreTests.TodayTests testAClockSetBackDoesNotFreezeTheWidget]' passed (0.021 seconds).
+Test Case '-[CoreTests.TodayTests testAddIsStoredOnceEvenIfTheAnswerGetsLost]' started.
+Test Case '-[CoreTests.TodayTests testAddIsStoredOnceEvenIfTheAnswerGetsLost]' passed (0.016 seconds).
+Test Case '-[CoreTests.TodayTests testAddSaysWhyItFailed]' started.
+Test Case '-[CoreTests.TodayTests testAddSaysWhyItFailed]' passed (0.011 seconds).
+Test Case '-[CoreTests.TodayTests testAnOldButtonStillWorksUnlessSomebodyElseWasFaster]' started.
+Test Case '-[CoreTests.TodayTests testAnOldButtonStillWorksUnlessSomebodyElseWasFaster]' passed (0.019 seconds).
+Test Case '-[CoreTests.TodayTests testAnotherOwnerNeverSeesTheOldContent]' started.
+Test Case '-[CoreTests.TodayTests testAnotherOwnerNeverSeesTheOldContent]' passed (0.012 seconds).
+Test Case '-[CoreTests.TodayTests testAnswerArrivingAfterSignOutChangesNothing]' started.
+Test Case '-[CoreTests.TodayTests testAnswerArrivingAfterSignOutChangesNothing]' passed (0.018 seconds).
+Test Case '-[CoreTests.TodayTests testASlowNetworkStopsAtTheLimit]' started.
+Test Case '-[CoreTests.TodayTests testASlowNetworkStopsAtTheLimit]' passed (0.222 seconds).
+Test Case '-[CoreTests.TodayTests testATickIsDrawnWithoutAskingTheSiteAgain]' started.
+Test Case '-[CoreTests.TodayTests testATickIsDrawnWithoutAskingTheSiteAgain]' passed (0.018 seconds).
+Test Case '-[CoreTests.TodayTests testBuildLastsNinetyDays]' started.
+Test Case '-[CoreTests.TodayTests testBuildLastsNinetyDays]' passed (0.002 seconds).
+Test Case '-[CoreTests.TodayTests testChangedTagsAreReadAtOnce]' started.
+Test Case '-[CoreTests.TodayTests testChangedTagsAreReadAtOnce]' passed (0.019 seconds).
+Test Case '-[CoreTests.TodayTests testEveryRequestCarriesWhatTheSiteAsksFor]' started.
+Test Case '-[CoreTests.TodayTests testEveryRequestCarriesWhatTheSiteAsksFor]' passed (0.012 seconds).
+Test Case '-[CoreTests.TodayTests testFilesThatCannotBeReadYetAreLeftAlone]' started.
+Test Case '-[CoreTests.TodayTests testFilesThatCannotBeReadYetAreLeftAlone]' passed (0.012 seconds).
+Test Case '-[CoreTests.TodayTests testFinishWithoutNetworkIsHandedOverWithTheMomentOfTheTap]' started.
+Test Case '-[CoreTests.TodayTests testFinishWithoutNetworkIsHandedOverWithTheMomentOfTheTap]' passed (0.024 seconds).
+Test Case '-[CoreTests.TodayTests testFocusFromStartToFinish]' started.
+Test Case '-[CoreTests.TodayTests testFocusFromStartToFinish]' passed (0.022 seconds).
+Test Case '-[CoreTests.TodayTests testFocusStartedInThePageShowsWithoutAskingTheSite]' started.
+Test Case '-[CoreTests.TodayTests testFocusStartedInThePageShowsWithoutAskingTheSite]' passed (0.031 seconds).
+Test Case '-[CoreTests.TodayTests testLateListDoesNotBringTickedRowBack]' started.
+Test Case '-[CoreTests.TodayTests testLateListDoesNotBringTickedRowBack]' passed (0.022 seconds).
+Test Case '-[CoreTests.TodayTests testLeftoversAreCarriedOnceAndOnlyAfterFive]' started.
+Test Case '-[CoreTests.TodayTests testLeftoversAreCarriedOnceAndOnlyAfterFive]' passed (0.028 seconds).
+Test Case '-[CoreTests.TodayTests testLoginLeftInKeychainByAnOldInstallIsRemoved]' started.
+Test Case '-[CoreTests.TodayTests testLoginLeftInKeychainByAnOldInstallIsRemoved]' passed (0.004 seconds).
+Test Case '-[CoreTests.TodayTests testNoAnswerWhenCheckingTheLoginKeepsWhatIsThere]' started.
+Test Case '-[CoreTests.TodayTests testNoAnswerWhenCheckingTheLoginKeepsWhatIsThere]' passed (0.013 seconds).
+Test Case '-[CoreTests.TodayTests testNotUnlockedYetIsNotSignedOut]' started.
+Test Case '-[CoreTests.TodayTests testNotUnlockedYetIsNotSignedOut]' passed (0.015 seconds).
+Test Case '-[CoreTests.TodayTests testOldDayCannotBeTicked]' started.
+Test Case '-[CoreTests.TodayTests testOldDayCannotBeTicked]' passed (0.014 seconds).
+Test Case '-[CoreTests.TodayTests testPauseWithoutNetworkIsNotKeptForLater]' started.
+Test Case '-[CoreTests.TodayTests testPauseWithoutNetworkIsNotKeptForLater]' passed (0.027 seconds).
+Test Case '-[CoreTests.TodayTests testPlannedEndIsClosedWithoutMakingItLonger]' started.
+Test Case '-[CoreTests.TodayTests testPlannedEndIsClosedWithoutMakingItLonger]' passed (0.020 seconds).
+Test Case '-[CoreTests.TodayTests testPlan]' started.
+Test Case '-[CoreTests.TodayTests testPlan]' passed (0.021 seconds).
+Test Case '-[CoreTests.TodayTests testRefusalOfAnOldLoginDoesNotEndTheNewOne]' started.
+Test Case '-[CoreTests.TodayTests testRefusalOfAnOldLoginDoesNotEndTheNewOne]' passed (0.015 seconds).
+Test Case '-[CoreTests.TodayTests testRefusedLoginLocksAtOnce]' started.
+Test Case '-[CoreTests.TodayTests testRefusedLoginLocksAtOnce]' passed (0.016 seconds).
+Test Case '-[CoreTests.TodayTests testSeveralWidgetsAtOnceAskOnlyOnce]' started.
+Test Case '-[CoreTests.TodayTests testSeveralWidgetsAtOnceAskOnlyOnce]' passed (0.022 seconds).
+Test Case '-[CoreTests.TodayTests testShowsListAfterSignIn]' started.
+Test Case '-[CoreTests.TodayTests testShowsListAfterSignIn]' passed (0.010 seconds).
+Test Case '-[CoreTests.TodayTests testSigningOutWhileTheLoginIsBeingCheckedStaysSignedOut]' started.
+Test Case '-[CoreTests.TodayTests testSigningOutWhileTheLoginIsBeingCheckedStaysSignedOut]' passed (0.013 seconds).
+Test Case '-[CoreTests.TodayTests testSignOutNeedsNoNetworkAndLeavesNothing]' started.
+Test Case '-[CoreTests.TodayTests testSignOutNeedsNoNetworkAndLeavesNothing]' passed (0.015 seconds).
+Test Case '-[CoreTests.TodayTests testStartWhileAnotherDeviceIsFocusingShowsThatOne]' started.
+Test Case '-[CoreTests.TodayTests testStartWhileAnotherDeviceIsFocusingShowsThatOne]' passed (0.020 seconds).
+Test Case '-[CoreTests.TodayTests testTagFilter]' started.
+Test Case '-[CoreTests.TodayTests testTagFilter]' passed (0.015 seconds).
+Test Case '-[CoreTests.TodayTests testTheOldLoginEndingMeanwhileDoesNotStopTheNewOne]' started.
+Test Case '-[CoreTests.TodayTests testTheOldLoginEndingMeanwhileDoesNotStopTheNewOne]' passed (0.023 seconds).
+Test Case '-[CoreTests.TodayTests testTickAfterNoteChangedElsewhereTriesOnceMore]' started.
+Test Case '-[CoreTests.TodayTests testTickAfterNoteChangedElsewhereTriesOnceMore]' passed (0.019 seconds).
+Test Case '-[CoreTests.TodayTests testTickAfterTextChangedElsewhereDoesNotGuess]' started.
+Test Case '-[CoreTests.TodayTests testTickAfterTextChangedElsewhereDoesNotGuess]' passed (0.017 seconds).
+Test Case '-[CoreTests.TodayTests testTickFromYesterdaysPictureOrOldLoginIsIgnored]' started.
+Test Case '-[CoreTests.TodayTests testTickFromYesterdaysPictureOrOldLoginIsIgnored]' passed (0.016 seconds).
+Test Case '-[CoreTests.TodayTests testTickWhoseAnswerGotLost]' started.
+Test Case '-[CoreTests.TodayTests testTickWhoseAnswerGotLost]' passed (0.015 seconds).
+Test Case '-[CoreTests.TodayTests testTick]' started.
+Test Case '-[CoreTests.TodayTests testTick]' passed (0.013 seconds).
+Test Case '-[CoreTests.TodayTests testTickWithoutNetworkComesBack]' started.
+Test Case '-[CoreTests.TodayTests testTickWithoutNetworkComesBack]' passed (0.014 seconds).
+Test Case '-[CoreTests.TodayTests testUnverifiedForAWeekIsHidden]' started.
+Test Case '-[CoreTests.TodayTests testUnverifiedForAWeekIsHidden]' passed (0.011 seconds).
+Test Case '-[CoreTests.TodayTests testWithoutNetworkItAsksLessAndLess]' started.
+Test Case '-[CoreTests.TodayTests testWithoutNetworkItAsksLessAndLess]' passed (0.014 seconds).
+Test Case '-[CoreTests.TodayTests testWords]' started.
+Test Case '-[CoreTests.TodayTests testWords]' passed (0.002 seconds).
+Test Suite 'TodayTests' passed at 2026-12-24 00:39:34.640.
+	 Executed 42 tests, with 0 failures (0 unexpected) in 0.892 (0.920) seconds
+Test Suite 'UploaderTests' started at 2026-12-24 00:39:34.640.
+Test Case '-[CoreTests.UploaderTests testABusySiteIsRetriedLaterFromTheSamePart]' started.
+Test Case '-[CoreTests.UploaderTests testABusySiteIsRetriedLaterFromTheSamePart]' passed (0.104 seconds).
+Test Case '-[CoreTests.UploaderTests testAChangedLocalFileIsReportedAndNotSent]' started.
+Test Case '-[CoreTests.UploaderTests testAChangedLocalFileIsReportedAndNotSent]' passed (0.054 seconds).
+Test Case '-[CoreTests.UploaderTests testADiaryIsNotSentAsALecture]' started.
+Test Case '-[CoreTests.UploaderTests testADiaryIsNotSentAsALecture]' passed (0.053 seconds).
+Test Case '-[CoreTests.UploaderTests testAFullPartGoesInBlocksAndResumesAtTheMissingOne]' started.
+Test Case '-[CoreTests.UploaderTests testAFullPartGoesInBlocksAndResumesAtTheMissingOne]' passed (0.303 seconds).
+Test Case '-[CoreTests.UploaderTests testAFullPhoneDoesNotMakeTheUploaderSpin]' started.
+Test Case '-[CoreTests.UploaderTests testAFullPhoneDoesNotMakeTheUploaderSpin]' passed (0.071 seconds).
+Test Case '-[CoreTests.UploaderTests testAHotelLoginPageIsNotARefusal]' started.
+Test Case '-[CoreTests.UploaderTests testAHotelLoginPageIsNotARefusal]' passed (0.054 seconds).
+Test Case '-[CoreTests.UploaderTests testALongRecordingArrivesWholeAndIsKeptUntilArchived]' started.
+Test Case '-[CoreTests.UploaderTests testALongRecordingArrivesWholeAndIsKeptUntilArchived]' passed (0.240 seconds).
+Test Case '-[CoreTests.UploaderTests testALostReplyNeverCreatesTheRecordingTwice]' started.
+Test Case '-[CoreTests.UploaderTests testALostReplyNeverCreatesTheRecordingTwice]' passed (0.156 seconds).
+Test Case '-[CoreTests.UploaderTests testAnExpiredLoginWaitsForTheNextSignIn]' started.
+Test Case '-[CoreTests.UploaderTests testAnExpiredLoginWaitsForTheNextSignIn]' passed (0.085 seconds).
+Test Case '-[CoreTests.UploaderTests testAnotherPersonsLoginNeverReceivesTheRecording]' started.
+Test Case '-[CoreTests.UploaderTests testAnotherPersonsLoginNeverReceivesTheRecording]' passed (0.108 seconds).
+Test Case '-[CoreTests.UploaderTests testARecordingDeletedOnTheSiteKeepsThePhoneCopy]' started.
+Test Case '-[CoreTests.UploaderTests testARecordingDeletedOnTheSiteKeepsThePhoneCopy]' passed (0.095 seconds).
+Test Case '-[CoreTests.UploaderTests testARecordingDeletedOnTheSiteWhileItIsBeingSent]' started.
+Test Case '-[CoreTests.UploaderTests testARecordingDeletedOnTheSiteWhileItIsBeingSent]' passed (0.119 seconds).
+Test Case '-[CoreTests.UploaderTests testARecordingRemovedForGoodAtTheSite]' started.
+Test Case '-[CoreTests.UploaderTests testARecordingRemovedForGoodAtTheSite]' passed (0.087 seconds).
+Test Case '-[CoreTests.UploaderTests testBlocksTheSiteLostAreSentAgain]' started.
+Test Case '-[CoreTests.UploaderTests testBlocksTheSiteLostAreSentAgain]' passed (0.283 seconds).
+Test Case '-[CoreTests.UploaderTests testDeletingRemovesItEverywhereAndRespectsNewerVersions]' started.
+Test Case '-[CoreTests.UploaderTests testDeletingRemovesItEverywhereAndRespectsNewerVersions]' passed (0.083 seconds).
+Test Case '-[CoreTests.UploaderTests testEveryCallerWaitsUntilTheSoundIsUp]' started.
+Test Case '-[CoreTests.UploaderTests testEveryCallerWaitsUntilTheSoundIsUp]' passed (0.096 seconds).
+Test Case '-[CoreTests.UploaderTests testNoCookieMeansNoRequestAtAll]' started.
+Test Case '-[CoreTests.UploaderTests testNoCookieMeansNoRequestAtAll]' passed (0.061 seconds).
+Test Case '-[CoreTests.UploaderTests testNothingIsSentBeforeAKindIsChosen]' started.
+Test Case '-[CoreTests.UploaderTests testNothingIsSentBeforeAKindIsChosen]' passed (0.044 seconds).
+Test Case '-[CoreTests.UploaderTests testOlderRecordingsGoFirstAndOneFailureDoesNotBlockTheOthers]' started.
+Test Case '-[CoreTests.UploaderTests testOlderRecordingsGoFirstAndOneFailureDoesNotBlockTheOthers]' passed (0.109 seconds).
+Test Case '-[CoreTests.UploaderTests testPartsTheSiteLostAreSentAgain]' started.
+Test Case '-[CoreTests.UploaderTests testPartsTheSiteLostAreSentAgain]' passed (0.169 seconds).
+Test Case '-[CoreTests.UploaderTests testRecordingsSwitchedOffAtTheSiteAreAskedAgainInAnHour]' started.
+Test Case '-[CoreTests.UploaderTests testRecordingsSwitchedOffAtTheSiteAreAskedAgainInAnHour]' passed (0.058 seconds).
+Test Case '-[CoreTests.UploaderTests testRetryAfterUnderstandsSecondsAndDates]' started.
+Test Case '-[CoreTests.UploaderTests testRetryAfterUnderstandsSecondsAndDates]' passed (0.030 seconds).
+Test Case '-[CoreTests.UploaderTests testSigningOutInTheMiddleStopsAtOnce]' started.
+Test Case '-[CoreTests.UploaderTests testSigningOutInTheMiddleStopsAtOnce]' passed (0.297 seconds).
+Test Case '-[CoreTests.UploaderTests testWaitsGrowButNeverForever]' started.
+Test Case '-[CoreTests.UploaderTests testWaitsGrowButNeverForever]' passed (0.116 seconds).
+Test Suite 'UploaderTests' passed at 2026-12-24 00:39:37.531.
+	 Executed 24 tests, with 0 failures (0 unexpected) in 2.876 (2.891) seconds
+Test Suite 'CoreTests.xctest' passed at 2026-12-24 00:39:37.532.
+	 Executed 88 tests, with 0 failures (0 unexpected) in 47.406 (47.498) seconds
+Test Suite 'All tests' passed at 2026-12-24 00:39:37.532.
+	 Executed 88 tests, with 0 failures (0 unexpected) in 47.406 (47.501) seconds
+2026-12-24 00:39:37.835 xcodebuild[2168:11632] [MT] IDETestOperationsObserverDebug: 49.146 elapsed -- Testing started completed.
+2026-12-24 00:39:37.835 xcodebuild[2168:11632] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-24 00:39:37.835 xcodebuild[2168:11632] [MT] IDETestOperationsObserverDebug: 49.146 sec, +49.146 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/haoduoyu-apple/haoduoyu-apple/Tests/Logs/Test/Test-CoreTests-2026.12.24_00-38-47-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
