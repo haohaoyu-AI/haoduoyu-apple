@@ -96,14 +96,21 @@ function phoneDriver({udid, label}, shots) {
       const gate = JSON.parse(await readFile(join(folder, 'session.json'), 'utf8'));
       return gate.signedOut ? null : JSON.parse(await readFile(join(folder, `today-${gate.epoch}.json`), 'utf8'));
     },
-    /** 替人点系统界面，跑 Walk 里的一项。截图和屏幕清单带回来。 */
-    async walk(test) {
+    /** 替人点系统界面，跑 Walk 里的一项。截图和屏幕清单带回来，文件名前面加上 prefix。 */
+    async walk(test, prefix = '12-') {
+      const began = Date.now();
       try {
-        await run('xcodebuild', ['test-without-building', '-quiet', '-project', 'Haoduoyu.xcodeproj', '-scheme', 'HomeScreenWalk', '-destination', 'id=' + udid,
+        await run('xcodebuild', ['test-without-building', '-project', 'Haoduoyu.xcodeproj', '-scheme', 'HomeScreenWalk', '-destination', 'id=' + udid,
           '-derivedDataPath', 'build', '-parallel-testing-enabled', 'NO', '-only-testing', 'HomeScreenWalk/HomeScreenWalk/' + test], limit(15));
+        console.log(`点系统界面：${test} 走通了，用了 ${Math.round((Date.now() - began) / 1000)} 秒`);
+      } catch (error) {
+        // xcodebuild 的报错开头全是命令本身。测试每一下点了什么、卡在哪一句都在它的输出里：留在日志里，原因只取测试自己说的那句。
+        const output = `${error.stdout ?? ''}\n${error.stderr ?? ''}`;
+        console.log(output.split('\n').filter(line => /^\s+t =\s|error:|^Test Case|^\*\* /.test(line)).slice(-200).join('\n'));
+        throw new Error(`${test} 没走通：${output.match(/error: .*? : (.*)/)?.[1] ?? oneLine(error)}`);
       } finally {
         const folder = join(await simctl('get_app_container', udid, 'xyz.haoduoyu.apple.walk.xctrunner', 'data').catch(() => ''), 'Documents/walk');
-        for (const name of await readdir(folder).catch(() => [])) await copyFile(join(folder, name), join(shots, '12-' + name));
+        for (const name of await readdir(folder).catch(() => [])) await copyFile(join(folder, name), join(shots, prefix + name));
       }
     },
     picture: name => run('xcrun', ['simctl', 'io', udid, 'screenshot', join(shots, name + '.png')], limit(3)),
@@ -273,7 +280,10 @@ async function walk(stage) {
   }
   await device.picture(stage.name).catch(error => console.log('截图没成功：' + oneLine(error)));
   const requests = site.calls.slice(before);
-  const verdict = broken || (asExpected() ? served() : state?.login ? '停在登录框' : '页面没有到预期的样子');
+  // 手机上 App 到了前台才去打开网页。有系统弹框盖着时它一直到不了：把屏幕上有什么记下来，不然只能猜。
+  const covered = phone && !broken && !asExpected() && state?.front === false;
+  if (covered) await device.walk('testLook', stage.name + '-').catch(error => console.log('没能把屏幕记下来：' + oneLine(error)));
+  const verdict = broken || (asExpected() ? served() : state?.login ? '停在登录框' : covered ? 'App 没到前台，多半有系统弹框盖着' : '页面没有到预期的样子');
   await device.quit(stage.signIn);
   await sleep(1500);
   return {name: stage.name, title: stage.title, passed: verdict === true, reason: verdict === true ? '' : verdict, state, requests};
@@ -292,6 +302,8 @@ try {
     results.push({...(ready ? await walk(stage) : {name: stage.name, title: stage.title, passed: false, reason: '前一步没通过，没有走'}), trial: Boolean(stage.trial)});
     console.log(JSON.stringify(results.at(-1), null, 2));
     console.log(`${results.at(-1).passed ? '通过' : '没通过'}：${stage.name}，用了 ${Math.round((Date.now() - began) / 1000)} 秒`);
+    // 试验的步骤没通过不拦着，但要让人在结果页上一眼看到，不能只躺在日志里。
+    if (results.at(-1).trial && !results.at(-1).passed) console.log(`::warning title=试验步骤没通过::${stage.name}：${results.at(-1).reason}`);
     await save(); // 每一步做完就存，后面卡住也留得下。
   }
 } catch (error) {

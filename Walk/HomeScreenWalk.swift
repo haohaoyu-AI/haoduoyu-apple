@@ -9,8 +9,12 @@ final class HomeScreenWalk: XCTestCase {
 
     override func setUp() async throws { continueAfterFailure = false }
 
+    /// 只看不点：把屏幕上有什么记下来。App 到不了前台时用，多半是有系统弹框盖着。
+    func testLook() throws { note("screen") }
+
     func testPutTodayWidgetOnHomeScreen() throws {
         goHome()
+        note("start")
         // 按住空白处，进入编辑。
         board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2.5)
         note("editing")
@@ -35,6 +39,7 @@ final class HomeScreenWalk: XCTestCase {
 
     func testTickInWidget() throws {
         goHome()
+        note("start")
         let circle = board.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "勾选完成")).firstMatch
         guard circle.waitForExistence(timeout: 60) else {
             note("no-circle")
@@ -47,6 +52,7 @@ final class HomeScreenWalk: XCTestCase {
 
     func testStartFocusInWidget() throws {
         goHome()
+        note("start")
         try tap(["开始专注"], in: [board.buttons, board.staticTexts])
         sleep(8)
         note("focusing")
@@ -82,7 +88,8 @@ final class HomeScreenWalk: XCTestCase {
         step += 1
         let folder = URL.documentsDirectory.appending(path: "walk", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let label = String(format: "%@-%02d-%@", self.name.contains("Tick") ? "tick" : self.name.contains("Focus") ? "focus" : "add", step, name)
+        let walk = self.name.contains("Tick") ? "tick" : self.name.contains("Focus") ? "focus" : self.name.contains("Look") ? "look" : "add"
+        let label = String(format: "%@-%02d-%@", walk, step, name)
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appending(path: label + ".png"))
         try? board.debugDescription.write(to: folder.appending(path: label + ".txt"), atomically: true, encoding: .utf8)
     }

@@ -10,8 +10,15 @@ final class Reminders {
     private static let ids = waits.indices.map { "recording-interrupted-\($0)" }
     private static let stopped = ("长录音已暂停", "录音中断了，点此返回按「继续」。")
 
-    /// 第一次录音时问一次。不给也能录，只是停了没法提醒。
-    func ask() async { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
+    /// 第一次录音、开始定时专注时问，系统的弹框只出一次。不给也能用，只是录音停了、专注到点了没法提醒。
+    func ask() async {
+        #if DEBUG
+        // 云端的模拟器里没人点这个弹框，它会一直盖在屏幕上，App 到不了前台，网页就不去打开。
+        // 走查每次打开 App 都带 -asked-notices YES（check.mjs 的 launch），带了就不问。
+        if ProcessInfo.processInfo.arguments.contains("-asked-notices") { return }
+        #endif
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+    }
 
     func allowed() async -> Bool { await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized }
 

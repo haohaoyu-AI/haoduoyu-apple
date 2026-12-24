@@ -77,6 +77,10 @@ enum Probe {
                                         "sheet": sheetOpen(shell), "submitted": seen.submitted, "elapsed": elapsed(), "todosAfter": seen.todosAfter]
             state.merge(seen.page) { native, _ in native }
             state.merge(more()) { native, _ in native }
+            #if os(iOS)
+            // 有系统弹框盖着时 App 到不了前台，网页也就不去打开。记下来，走查等不到网页时能说清是不是这个原因。
+            state["front"] = UIApplication.shared.applicationState == .active
+            #endif
             write(state, folder.appending(path: name + ".json"))
             if let ask = asked(in: question), ask.id != answered {
                 answered = ask.id
