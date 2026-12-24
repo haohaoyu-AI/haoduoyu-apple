@@ -1,0 +1,835 @@
+{
+  "device": "iPhone 17，iOS 26.5 模拟器",
+  "trouble": "",
+  "results": [
+    {
+      "name": "1-login",
+      "title": "联网，在网页里登录",
+      "passed": false,
+      "reason": "没等到“刚登录，小组件就有待办”",
+      "state": {
+        "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
+        "caches": 2,
+        "controlled": false,
+        "elapsed": 341377,
+        "front": true,
+        "height": 812,
+        "href": "https://haoduoyu.test:8797/?page=todos",
+        "login": false,
+        "message": "服务暂时不可用  重新读取",
+        "phase": "ready",
+        "problem": "",
+        "question": "",
+        "serviceWorkerActive": true,
+        "serviceWorkerAvailable": true,
+        "sheet": false,
+        "submitted": true,
+        "todos": "",
+        "todosAfter": -1,
+        "view": "workspace",
+        "width": 402,
+        "workspace": true
+      },
+      "requests": [
+        {
+          "method": "GET",
+          "path": "/",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/manifest.webmanifest",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/skin-init.js",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/workbench.css",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/mobile.css",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/sw-update.css",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/offline.css",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/tokens.css",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/review.css",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/app.js",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/style.css",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/memos.css",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/sw.js",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/glass.css",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/auth/me",
+          "status": 401,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workbench-snapshot/scope",
+          "status": 401,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/mobile.css",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/favicon.svg",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/native-record-pcm.js",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/favicon.svg",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/app.js",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/auth/login",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/offline.css",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/review.css",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/skin-init.js",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/glass.css",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/style.css",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/sw-update.css",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/tokens.css",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/workbench.css",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/manifest.webmanifest",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/memos.css",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/auth/me",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/workbench-snapshot/scope",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/auth/me",
+          "status": 200,
+          "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.600.12 Darwin/25.6.0"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/todo-carry",
+          "status": 200,
+          "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.600.12 Darwin/25.6.0"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/sync-marker",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/recordings/enabled",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/todo-templates",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/unscheduled-todos",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/todos",
+          "status": 500,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/focus/current",
+          "status": 500,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/accounts",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/focus/current",
+          "status": 200,
+          "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.600.12 Darwin/25.6.0"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/todo-templates",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/focus/current",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/focus/current",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/recordings/enabled",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/focus/current",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/sync-marker",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/focus/current",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/focus/current",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/focus/current",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/sync-marker",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/focus/current",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/focus/current",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/focus/current",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/sync-marker",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/focus/current",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/focus/current",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/focus/current",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/sync-marker",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/focus/current",
+          "status": 200,
+          "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+        }
+      ],
+      "trial": false
+    },
+    {
+      "name": "2-reopen",
+      "title": "关掉重开：不用再登录，看到待办",
+      "passed": false,
+      "reason": "前一步没通过，没有走",
+      "trial": false
+    },
+    {
+      "name": "11-today",
+      "title": "小组件的内容跟着网页走：登录、勾待办、定时专注",
+      "passed": false,
+      "reason": "前一步没通过，没有走",
+      "trial": false
+    },
+    {
+      "name": "12-home-screen",
+      "title": "桌面上放一个小组件，点圆圈勾完成（试验）",
+      "passed": false,
+      "reason": "前一步没通过，没有走",
+      "trial": true
+    }
+  ],
+  "calls": [
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/manifest.webmanifest",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/skin-init.js",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/workbench.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/mobile.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/sw-update.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/offline.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/tokens.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/review.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/app.js",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/style.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/memos.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/sw.js",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/glass.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "status": 401,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workbench-snapshot/scope",
+      "status": 401,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/mobile.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/favicon.svg",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/native-record-pcm.js",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/favicon.svg",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/app.js",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/offline.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/review.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/skin-init.js",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/glass.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/style.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/sw-update.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/tokens.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/workbench.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/manifest.webmanifest",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/memos.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workbench-snapshot/scope",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.600.12 Darwin/25.6.0"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/todo-carry",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.600.12 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sync-marker",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/recordings/enabled",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-templates",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/unscheduled-todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todos",
+      "status": 500,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 500,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounts",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.600.12 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-templates",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/recordings/enabled",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sync-marker",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sync-marker",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sync-marker",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sync-marker",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+    }
+  ]
+}
