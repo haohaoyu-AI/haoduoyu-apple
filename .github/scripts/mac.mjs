@@ -8,7 +8,7 @@ const seconds = clock => String(clock || '0').split(':').reduce((sum, part) => s
 const NOTE = '云端走查记的一条';
 
 export const macStages = [
-  {name: '5-menu', after: '4-online-again', title: '菜单栏：有今天的待办，勾一条、记一条网站都收到；关了窗口 App 还在，再打开还是原来那一页',
+  {name: '5-mac-menu', after: '4-online-again', title: '菜单栏：有今天的待办，勾一条、记一条网站都收到；关了窗口 App 还在，再打开还是原来那一页',
     async act({ask, press, until, site, look}) {
       const items = async () => (await (await site.read('/todos')).json()).data.items;
       const menu = await until('菜单里有今天的待办', async () => {
@@ -48,7 +48,7 @@ export const macStages = [
       await until('窗口又出来了', async () => (await look()).window === true);
       must(await ask(`return window.__kept ?? '';`) === 'same page', '再打开时网页重来了一遍');
     }},
-  {name: '6-record', after: '4-online-again', sound: 1, title: '录着音关掉窗口：录音接着走，菜单栏上有时间；点完成，窗口回来问存成什么',
+  {name: '6-mac-record', after: '4-online-again', sound: 1, title: '录着音关掉窗口：录音接着走，菜单栏上有时间；点完成，窗口回来问存成什么',
     async act({ask, press, until, look, picture}) {
       await until('网页上有录音按钮', () => ask(`return Boolean(document.querySelector('[data-rl-action="nav-record"]'));`));
       // 刚打开时录音授权可能还没核对完，点了没反应就再点，和人的做法一样。
@@ -60,7 +60,7 @@ export const macStages = [
         if (!now.recording && now.capture === 'none' && Date.now() - pressedAt > 15_000) { pressedAt = Date.now(); await press('record'); }
         return `现在是：${now.recording ? '在录' : '没在录'} ${now.recordStatus} ${now.clock}，麦克风 ${now.capture}，网页说 ${await ask(`return document.querySelector('.toast, [role=status]')?.innerText ?? '';`)}`;
       }, found => typeof found === 'object');
-      await picture('6-recording');
+      await picture('6-mac-recording');
       await press('close');
       await until('窗口收起来了', async () => (await look()).window === false);
       const before = await look();
@@ -82,7 +82,7 @@ export const macStages = [
         return now.window && now.capture === 'none' && sheet.includes('录好了') ? {sheet} : `窗口 ${now.window}，麦克风 ${now.capture}，面板：${sheet.slice(0, 60)}`;
       }, found => typeof found === 'object');
       console.log('录完网页说：' + asked.sheet.replace(/\s+/g, ' ').slice(0, 80));
-      await picture('6-recorded');
+      await picture('6-mac-recorded');
       await until('菜单栏上的时间收走了', async () => !(await look()).bar.includes(':'));
       // 稍后再选：原声留在这台电脑上，下一步不受它影响。
       await ask(`document.querySelector('#rl-sheet-layer .rl-x[data-rl-action="kind-later"]')?.click(); return true;`);

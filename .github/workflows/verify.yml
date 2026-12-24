@@ -60,6 +60,8 @@ jobs:
           - {id: ios27, name: iOS 27, mode: ios, runner: xcode-27, xcode: '27.2'}
           - {id: ios26, name: iOS 26, mode: ios, runner: macos-26, xcode: '26.6'}
           - {id: mac, name: Mac, mode: macos, runner: xcode-27, xcode: '27.2'}
+          # Mac 版在两种云端机器上各走一遍，和 iPhone 一样。两种机器不是同时紧张，哪一种排不上队，另一种的结果也能先看。
+          - {id: mac26, name: Mac 26, mode: macos, runner: macos-26, xcode: '26.6'}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     env:
