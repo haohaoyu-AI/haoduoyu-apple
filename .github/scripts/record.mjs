@@ -54,7 +54,7 @@ async function arrived({site, until}, take) {
 
 /** 解开录音，切成一个个十分之一秒，数每一小块过零几次（音高乘 0.2），多响。 */
 async function decode(file) {
-  await run('afconvert', ['-f', 'WAVE', '-d', 'LEI16@16000', file, 'heard.wav']);
+  await run('afconvert', ['-f', 'WAVE', '-d', 'LEI16@16000', '-c', '1', file, 'heard.wav']);
   const bytes = await readFile('heard.wav'), data = bytes.indexOf('data') + 8;
   const samples = new Int16Array(bytes.buffer.slice(bytes.byteOffset + data, bytes.byteOffset + bytes.length - (bytes.length - data) % 2));
   const blocks = [];
@@ -122,6 +122,10 @@ const microphone = (name, after) => ({name, after, title: '真的麦克风代码
     const {ask, until, picture, device} = tools;
     await writeTone('tone.wav');
     const player = spawn('afplay', ['tone.wav'], {stdio: ['ignore', 'inherit', 'inherit']});
+    // 摸底用：电脑自己同时录一份。两边同一刻没声，是放声音的断了；只有手机里没声，才是手机那边丢的。
+    const clock = {}, mark = what => { clock[what] = Date.now(); };
+    const twin = spawn('sox', ['-q', '-t', 'coreaudio', 'BlackHole 2ch', 'host.wav'], {stdio: ['ignore', 'inherit', 'inherit']}), twinGone = new Promise(done => twin.once('exit', done));
+    mark('host');
     try {
       await start(tools);
       // 音量条动了，才是模拟器真的听到了电脑放的声音。
@@ -129,22 +133,26 @@ const microphone = (name, after) => ({name, after, title: '真的麦克风代码
       await recorded(tools, seconds + 5);
       await picture('10-microphone');
       const [take] = await device.takes(), journal = device.recording(take.id, '1.aac-packets');
-      await device.leave();
+      mark('leaving'); await device.leave(); mark('left');
       await sleep(5000);
       const before = (await stat(journal)).size;
       await sleep(30_000);
       const after = (await stat(journal)).size;
       // 有声音时每秒 3400 字节上下，30 秒大约 100 KB；没声的话几乎不长。
       must(after - before > 60_000, `切到后台以后没在录：30 秒只多了 ${after - before} 字节`);
-      await device.back();
+      mark('returning'); await device.back(); mark('back');
       await finish(tools);
+      twin.kill('SIGINT'); await twinGone;
+      const at = Object.fromEntries(Object.entries(clock).map(([what, time]) => [what, (time - take.startedAt) / 1000]));
+      console.log('时刻（从录音开始算，秒）：' + JSON.stringify(at));
+      console.log('电脑自己录到的（从 host 那一刻算）：' + JSON.stringify(await listen('host.wav')));
       const [done] = await device.takes(), heard = await listen(device.recording(take.id, '1.m4a'));
       console.log('麦克风录到的：' + JSON.stringify(heard));
       must(Math.abs(heard.seconds * 1000 - done.parts[0].duration) < 200, `时长对不上：记的 ${done.parts[0].duration}，文件 ${heard.seconds * 1000}`);
       must(heard.windows > 400, `听到声音以后只录到 ${heard.windows / 10} 秒`);
       must(heard.silent + heard.wrong <= heard.windows * 0.02, `有断音或杂音：${heard.silent} 处没声，${heard.wrong} 处音高不对，共 ${heard.windows} 处`);
       await ask(command('delete', take.id));
-    } finally { player.kill(); }
+    } finally { player.kill(); twin.kill('SIGINT'); }
   }});
 
 export const recordingStages = [
@@ -284,5 +292,5 @@ export const recordingStages = [
       await ask(`location.assign('/?page=todos'); return true;`);
     }},
   // 电脑放出来的声音就是模拟器麦克风听到的，见 virtual-mic.sh。先一轮录三遍，看稳不稳。
-  microphone('10-microphone', '9-signed-out'), microphone('10-microphone-b', '10-microphone'), microphone('10-microphone-c', '10-microphone-b'),
+  microphone('10-microphone', '9-signed-out'), microphone('10-microphone-b', '9-signed-out'), microphone('10-microphone-c', '9-signed-out'),
 ];
