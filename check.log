@@ -1,0 +1,1347 @@
+Mac 版退出：SIGTERM
+{
+  "name": "0-no-network",
+  "title": "第一次打开就没网：显示“暂时连不上”",
+  "passed": true,
+  "reason": "",
+  "state": {
+    "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+    "bar": "",
+    "caches": -1,
+    "capture": "none",
+    "clock": "",
+    "controlled": false,
+    "elapsed": 4952,
+    "height": 820,
+    "hotkeys": "on",
+    "href": "about:blank",
+    "login": false,
+    "message": "",
+    "phase": "failed",
+    "problem": "NSURLErrorDomain -1004",
+    "question": "",
+    "recording": false,
+    "recordStatus": "",
+    "serviceWorkerActive": false,
+    "serviceWorkerAvailable": false,
+    "sheet": false,
+    "submitted": false,
+    "todos": "",
+    "todosAfter": -1,
+    "view": "waiting",
+    "width": 1200,
+    "window": true,
+    "workspace": false
+  },
+  "requests": [],
+  "trial": false
+}
+通过：0-no-network，用了 10 秒
+Mac 版退出：SIGTERM
+{
+  "name": "1-login",
+  "title": "联网，在网页里登录",
+  "passed": true,
+  "reason": "",
+  "state": {
+    "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+    "bar": "",
+    "caches": 2,
+    "capture": "none",
+    "clock": "",
+    "controlled": false,
+    "elapsed": 25154,
+    "height": 820,
+    "hotkeys": "on",
+    "href": "http://127.0.0.1:8797/?page=todos",
+    "login": false,
+    "message": "",
+    "phase": "ready",
+    "problem": "",
+    "question": "",
+    "recording": false,
+    "recordStatus": "",
+    "serviceWorkerActive": true,
+    "serviceWorkerAvailable": true,
+    "sheet": false,
+    "submitted": true,
+    "todos": "整理本周选题清单\n\n⋯\n\n回复编辑的排期邮件\n\n⋯\n\n下午三点对一下封面\n\n⋯",
+    "todosAfter": 5577,
+    "view": "workspace",
+    "width": 1200,
+    "window": true,
+    "workspace": true
+  },
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/manifest.webmanifest",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/skin-init.js",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/tokens.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/mobile.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/style.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/offline.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/sw-update.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/memos.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/app.js",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/review.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/glass.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/workbench.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/favicon.svg",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/sw.js",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "status": 401,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workbench-snapshot/scope",
+      "status": 401,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "status": 401,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workbench-snapshot/scope",
+      "status": 401,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/app.js",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/favicon.svg",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/glass.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/native-record-pcm.js",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/offline.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/review.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/manifest.webmanifest",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/memos.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/mobile.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/skin-init.js",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/style.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/sw-update.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/tokens.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/workbench.css",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workbench-snapshot/scope",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sync-marker",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/recordings/enabled",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-templates",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/unscheduled-todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounts",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/todo-carry",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-templates",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/todo-carry",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-tags",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todos",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-tags",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/widget-settings",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    }
+  ],
+  "trial": false
+}
+通过：1-login，用了 29 秒
+Mac 版退出：SIGTERM
+{
+  "name": "2-reopen",
+  "title": "关掉重开：不用再登录，看到待办",
+  "passed": true,
+  "reason": "",
+  "state": {
+    "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+    "bar": "",
+    "caches": 2,
+    "capture": "none",
+    "clock": "",
+    "controlled": true,
+    "elapsed": 10505,
+    "height": 820,
+    "hotkeys": "on",
+    "href": "http://127.0.0.1:8797/?page=todos",
+    "login": false,
+    "message": "",
+    "phase": "ready",
+    "problem": "",
+    "question": "",
+    "recording": false,
+    "recordStatus": "",
+    "serviceWorkerActive": true,
+    "serviceWorkerAvailable": true,
+    "sheet": false,
+    "submitted": false,
+    "todos": "整理本周选题清单\n\n⋯\n\n回复编辑的排期邮件\n\n⋯\n\n下午三点对一下封面\n\n⋯",
+    "todosAfter": 1430,
+    "view": "workspace",
+    "width": 1200,
+    "window": true,
+    "workspace": true
+  },
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sync-marker",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workbench-snapshot/scope",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/todo-carry",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/sw.js",
+      "status": 304,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/recordings/enabled",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-tags",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounts",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-templates",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/unscheduled-todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todos",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workbench-snapshot",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-templates",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-tags",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/todo-carry",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/widget-settings",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    }
+  ],
+  "trial": false
+}
+通过：2-reopen，用了 14 秒
+Mac 版退出：SIGTERM
+{
+  "name": "3-offline",
+  "title": "断网重开：还能看到待办",
+  "passed": true,
+  "reason": "",
+  "state": {
+    "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+    "bar": "",
+    "caches": 2,
+    "capture": "none",
+    "clock": "",
+    "controlled": true,
+    "elapsed": 6913,
+    "height": 820,
+    "hotkeys": "on",
+    "href": "http://127.0.0.1:8797/?page=todos",
+    "login": false,
+    "message": "",
+    "phase": "ready",
+    "problem": "",
+    "question": "",
+    "recording": false,
+    "recordStatus": "",
+    "serviceWorkerActive": true,
+    "serviceWorkerAvailable": true,
+    "sheet": false,
+    "submitted": false,
+    "todos": "整理本周选题清单\n\n⋯\n\n回复编辑的排期邮件\n\n⋯\n\n下午三点对一下封面\n\n⋯",
+    "todosAfter": 1198,
+    "view": "workspace",
+    "width": 1200,
+    "window": true,
+    "workspace": true
+  },
+  "requests": [],
+  "trial": false
+}
+通过：3-offline，用了 11 秒
+Mac 版退出：SIGTERM
+{
+  "name": "4-online-again",
+  "title": "恢复联网重开：登录还在",
+  "passed": true,
+  "reason": "",
+  "state": {
+    "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+    "bar": "",
+    "caches": 2,
+    "capture": "none",
+    "clock": "",
+    "controlled": true,
+    "elapsed": 5248,
+    "height": 820,
+    "hotkeys": "on",
+    "href": "http://127.0.0.1:8797/?page=todos",
+    "login": false,
+    "message": "",
+    "phase": "ready",
+    "problem": "",
+    "question": "",
+    "recording": false,
+    "recordStatus": "",
+    "serviceWorkerActive": true,
+    "serviceWorkerAvailable": true,
+    "sheet": false,
+    "submitted": false,
+    "todos": "整理本周选题清单\n\n⋯\n\n回复编辑的排期邮件\n\n⋯\n\n下午三点对一下封面\n\n⋯",
+    "todosAfter": 1169,
+    "view": "workspace",
+    "width": 1200,
+    "window": true,
+    "workspace": true
+  },
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sync-marker",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workbench-snapshot/scope",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/recordings/enabled",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-tags",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounts",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-templates",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/unscheduled-todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/todo-carry",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/sw.js",
+      "status": 304,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-templates",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todos",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/todo-carry",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-tags",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/widget-settings",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    }
+  ],
+  "trial": false
+}
+通过：4-online-again，用了 10 秒
+Mac 版退出：SIGTERM
+{
+  "name": "5-mac-menu",
+  "title": "菜单栏：有今天的待办，勾一条、记一条网站都收到；关了窗口 App 还在，再打开还是原来那一页",
+  "passed": true,
+  "reason": "",
+  "state": {
+    "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+    "bar": "",
+    "caches": 2,
+    "capture": "none",
+    "clock": "",
+    "controlled": true,
+    "elapsed": 17797,
+    "height": 820,
+    "hotkeys": "on",
+    "href": "http://127.0.0.1:8797/?page=todos",
+    "login": false,
+    "message": "",
+    "phase": "ready",
+    "problem": "",
+    "question": "",
+    "recording": false,
+    "recordStatus": "",
+    "serviceWorkerActive": true,
+    "serviceWorkerAvailable": true,
+    "sheet": false,
+    "submitted": false,
+    "todos": "整理本周选题清单\n\n⋯\n\n回复编辑的排期邮件\n\n⋯\n\n下午三点对一下封面\n\n⋯\n\n云端走查记的一条\n\n⋯",
+    "todosAfter": 1432,
+    "view": "workspace",
+    "width": 1200,
+    "window": true,
+    "workspace": true
+  },
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sync-marker",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workbench-snapshot/scope",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/sw.js",
+      "status": 304,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/todo-carry",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/recordings/enabled",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-tags",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounts",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-templates",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/unscheduled-todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todos",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-templates",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-tags",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/todo-carry",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/widget-settings",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/todos/f8c87308-780c-4af1-a4fd-b0dd4f242569",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/todos",
+      "status": 201,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todos",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-tags",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/widget-settings",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sync-marker",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/unscheduled-todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-tags",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-tags",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/todos/736b4902-707d-44c4-ad74-69d861f630fc",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sync-marker",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/sw.js",
+      "status": 304,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/unscheduled-todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-tags",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    }
+  ],
+  "trial": false
+}
+通过：5-mac-menu，用了 22 秒
+录完网页说：录好了 · 31秒 原声已经存在这台设备上，选哪种都留着原声。稍后可在录音库的「需要处理的录音」里再选。 日记 整理进当天的 日记 长录音 开会、上课 只进录音
+Mac 版退出：SIGTERM
+{
+  "name": "6-mac-record",
+  "title": "录着音关掉窗口：录音接着走，菜单栏上有时间；点完成，窗口回来问存成什么",
+  "passed": true,
+  "reason": "",
+  "state": {
+    "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+    "bar": "",
+    "caches": 2,
+    "capture": "none",
+    "clock": "",
+    "controlled": true,
+    "elapsed": 44014,
+    "height": 820,
+    "hotkeys": "on",
+    "href": "http://127.0.0.1:8797/?page=todos",
+    "login": false,
+    "message": "",
+    "phase": "ready",
+    "problem": "",
+    "question": "",
+    "recording": false,
+    "recordStatus": "",
+    "serviceWorkerActive": true,
+    "serviceWorkerAvailable": true,
+    "sheet": false,
+    "submitted": false,
+    "todos": "整理本周选题清单\n\n⋯\n\n回复编辑的排期邮件\n\n⋯\n\n下午三点对一下封面\n\n⋯\n\n云端走查记的一条\n\n⋯",
+    "todosAfter": 1874,
+    "view": "workspace",
+    "width": 1200,
+    "window": true,
+    "workspace": true
+  },
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sync-marker",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workbench-snapshot/scope",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/sw.js",
+      "status": 304,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/todo-carry",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/recordings/enabled",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-tags",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounts",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-templates",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/unscheduled-todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todos",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todos",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-templates",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-tags",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/widget-settings",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/todo-carry",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todos",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/todo-tags",
+      "status": 200,
+      "agent": "%E5%A5%BD%E5%A4%9A%E9%B1%BC/1 CFNetwork/3860.700.1 Darwin/25.6.0"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/focus/current",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sync-marker",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/sw.js",
+      "status": 304,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/recordings",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-providers/notices",
+      "status": 200,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    }
+  ],
+  "trial": false
+}
+通过：6-mac-record，用了 48 秒
