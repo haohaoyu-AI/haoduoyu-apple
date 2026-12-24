@@ -49,6 +49,10 @@ enum Probe {
         var todosAfter = -1
     }
 
+    /// Mac 版自己的状态（窗口、菜单栏、录音），和可以替人点的东西。由 Mac 的入口接上，iPhone 上是空的。
+    static var more: () -> [String: Any] = { [:] }
+    static var press: (String, String) async -> Any? = { _, _ in nil }
+
     static func run(_ shell: WebShell) async {
         let environment = ProcessInfo.processInfo.environment
         guard let name = environment["HDY_PROBE"] else { return }
@@ -72,6 +76,7 @@ enum Probe {
             var state: [String: Any] = ["phase": "\(shell.phase)", "problem": shell.problem, "view": shell.view, "question": shell.question?.message ?? "",
                                         "sheet": sheetOpen(shell), "submitted": seen.submitted, "elapsed": elapsed(), "todosAfter": seen.todosAfter]
             state.merge(seen.page) { native, _ in native }
+            state.merge(more()) { native, _ in native }
             write(state, folder.appending(path: name + ".json"))
             if let ask = asked(in: question), ask.id != answered {
                 answered = ask.id
@@ -100,7 +105,9 @@ enum Probe {
         case "no": shell.question?.answer(nil)
         case "back": shell.goBack()
         case "away": shell.putAway()
-        default:
+        // 别的名字是 Mac 版自己的：菜单栏、关窗口、录音。code 里是要用的字。
+        case let name?: answer["value"] = await press(name, ask.code) ?? NSNull()
+        case nil:
             do { answer["value"] = try await shell.web.callAsyncJavaScript(ask.code, contentWorld: .page) ?? NSNull() }
             catch { answer["error"] = String(describing: error) }
         }
@@ -130,6 +137,19 @@ enum Probe {
     }
 
     #if os(macOS)
+    /// 云端的 Mac 没有麦克风。让网页引擎换成它自带的合成声音，网页自己的录音机才开得起来。
+    /// 用的是引擎没公开的开关，所以只在测试版里、测试脚本要求时才碰。
+    static func fakeMicrophone(_ configuration: WKWebViewConfiguration) {
+        guard ProcessInfo.processInfo.environment["HDY_FAKE_SOUND"] != nil else { return }
+        typealias Switch = @convention(c) (AnyObject, Selector, Bool) -> Void
+        let preferences = configuration.preferences
+        for (name, on) in [("_setMockCaptureDevicesEnabled:", true), ("_setMediaCaptureRequiresSecureConnection:", false)] {
+            let selector = NSSelectorFromString(name)
+            guard let method = class_getInstanceMethod(type(of: preferences), selector) else { continue }
+            unsafeBitCast(method_getImplementation(method), to: Switch.self)(preferences, selector, on)
+        }
+    }
+
     /// Mac 上从 App 里截网页，不用另外给截屏权限。
     static func picture(_ shell: WebShell) async {
         let environment = ProcessInfo.processInfo.environment

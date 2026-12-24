@@ -1,4 +1,4 @@
-// 在云端 Mac 上打开测试版外壳，走一遍：没网、登录、关掉重开、断网重开、恢复联网。iPhone 上再走一遍录音。
+// 在云端 Mac 上打开测试版外壳，走一遍：没网、登录、关掉重开、断网重开、恢复联网。iPhone 上再走一遍录音，Mac 上再走菜单栏和关着窗口录音。
 // 用法：node check.mjs ios <App 路径>，或 node check.mjs macos <App 路径>
 import {execFile, spawn} from 'node:child_process';
 import {appendFile, copyFile, mkdir, readdir, readFile, rename, rm, writeFile} from 'node:fs/promises';
@@ -10,6 +10,7 @@ import {promisify} from 'node:util';
 import {startFixture} from './fixture.mjs';
 import {recordingStages} from './record.mjs';
 import {shellStages} from './shell.mjs';
+import {macStages} from './mac.mjs';
 import {galleryPages, todayStages} from './today.mjs';
 
 const BUNDLE = 'xyz.haoduoyu.apple', PORT = 8797;
@@ -128,6 +129,11 @@ function macDriver(shots) {
       await new Promise((done, fail) => child.once('spawn', done).once('error', fail));
     },
     read: async name => JSON.parse(await readFile(join(shots, name + '.json'), 'utf8')),
+    async write(name, value) {
+      const target = join(shots, name + '.json');
+      await writeFile(target + '.tmp', JSON.stringify(value));
+      await rename(target + '.tmp', target);
+    },
     picture: name => run('screencapture', ['-x', join(shots, name + '-screen.png')], limit(1)),
     async quit() {
       if (child.exitCode !== null || child.signalCode !== null) return;
@@ -184,7 +190,8 @@ const stages = [
     // WKErrorDomain 13 是 WKErrorNavigationAppBoundDomain：因为域名没登记被拦下，不是证书或网络问题。
     expect: state => state.phase === 'failed' && state.problem === 'WKErrorDomain 13',
     also: calls => calls.length === 0 || '没登记的域名也连上了网站'},
-    ...[...shellStages, ...recordingStages, ...todayStages].map(stage => ({online: true, settle: 2000, expect: shown, ...stage}))] : []),
+    ...[...shellStages, ...recordingStages, ...todayStages].map(stage => ({online: true, settle: 2000, expect: shown, ...stage}))]
+    : macStages.map(stage => ({online: true, settle: 2000, expect: shown, ...stage}))),
 ];
 
 // 提交说明里写着 [走查 6-record 9] 时，只走点名的几步和它们之前必须走的，好快点看到结果。这样的一轮永远不算通过。
@@ -247,7 +254,7 @@ async function walk(stage) {
     if (asExpected() && (stage.act || served() === true)) break;
   }
   // 要动手的步骤等网页真的出来再动：还在加载时网页会自己换一次页面，这时候问它的话会跟着旧页面一起没了。
-  if (!broken && stage.act && phone) for (const end = Date.now() + 30_000; asExpected() && state.phase !== 'ready' && Date.now() < end; await sleep(500)) await look();
+  if (!broken && stage.act) for (const end = Date.now() + 30_000; asExpected() && state.phase !== 'ready' && Date.now() < end; await sleep(500)) await look();
   if (!broken && stage.act && asExpected()) {
     // 直接杀掉再打开，和被系统关掉、没电是一回事。
     const relaunch = async () => { await device.quit(false); await launch(); };

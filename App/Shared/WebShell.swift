@@ -70,6 +70,9 @@ final class WebShell: NSObject {
         // 待办里的数字和日期不要自己变成链接。
         configuration.dataDetectorTypes = []
         #endif
+        #if DEBUG && os(macOS)
+        Probe.fakeMicrophone(configuration)
+        #endif
         web = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         web.navigationDelegate = self

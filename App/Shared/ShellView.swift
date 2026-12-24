@@ -30,7 +30,8 @@ struct ShellView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in shell.send("keyboard(false)") }
         #endif
-        #if DEBUG
+        // Mac 上关了窗口 App 还在，测试用的探针不能跟着窗口停，由 Mac 的入口来开。
+        #if DEBUG && os(iOS)
         .task { await Probe.run(shell) }
         #endif
     }
