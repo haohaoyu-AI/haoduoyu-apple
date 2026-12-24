@@ -60,13 +60,15 @@ jobs:
           - {id: ios27, name: iOS 27, mode: ios, runner: xcode-27, xcode: '27.2'}
           - {id: ios26, name: iOS 26, mode: ios, runner: macos-26, xcode: '26.6'}
           - {id: mac, name: Mac, mode: macos, runner: xcode-27, xcode: '27.2'}
-          # Mac 版在两种云端机器上各走一遍，和 iPhone 一样。两种机器不是同时紧张，哪一种排不上队，另一种的结果也能先看。
-          - {id: mac26, name: Mac 26, mode: macos, runner: macos-26, xcode: '26.6'}
+          # ARM 的机器常常排不上队，等 15 分钟就被取消。Mac 版在 Intel 的机器上也走一遍：那边不用排队，结果能先看到。
+          - {id: macintel, name: Mac Intel, mode: macos, runner: macos-26-intel, xcode: '26.6', arch: x86_64}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     env:
       SCHEME: ${{ matrix.mode == 'ios' && 'Haoduoyu-iOS' || 'Haoduoyu-macOS' }}
-      DEBUG_FOR: ${{ matrix.mode == 'ios' && 'generic/platform=iOS Simulator' || 'platform=macOS,arch=arm64' }}
+      # 没写 arch 的都是 ARM。
+      ARCH: ${{ matrix.arch || 'arm64' }}
+      DEBUG_FOR: ${{ matrix.mode == 'ios' && 'generic/platform=iOS Simulator' || format('platform=macOS,arch={0}', matrix.arch || 'arm64') }}
       DEBUG_APP: ${{ matrix.mode == 'ios' && 'build/Build/Products/Debug-iphonesimulator/Haoduoyu.app' || 'build/Build/Products/Debug/Haoduoyu.app' }}
 
       WIDGETS: ${{ matrix.mode == 'ios' && 'yes' || '' }}
@@ -103,10 +105,10 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build -quiet -project Haoduoyu.xcodeproj -scheme "$SCHEME" -configuration Debug \
-            -destination "$DEBUG_FOR" -derivedDataPath build ARCHS=arm64 2>&1 | tee debug-build.log
+            -destination "$DEBUG_FOR" -derivedDataPath build ARCHS=$ARCH 2>&1 | tee debug-build.log
           if [ -n "$WIDGETS" ]; then
             xcodebuild build-for-testing -quiet -project Haoduoyu.xcodeproj -scheme HomeScreenWalk \
-              -destination "$DEBUG_FOR" -derivedDataPath build ARCHS=arm64 2>&1 | tee -a debug-build.log
+              -destination "$DEBUG_FOR" -derivedDataPath build ARCHS=$ARCH 2>&1 | tee -a debug-build.log
           fi
       - name: 编译正式版，确认不带测试入口
         run: |
@@ -117,7 +119,7 @@ jobs:
             app=release/Haoduoyu.xcarchive/Products/Applications/Haoduoyu.app
           else
             xcodebuild build -quiet -project Haoduoyu.xcodeproj -scheme "$SCHEME" -configuration Release \
-              -destination 'generic/platform=macOS' -derivedDataPath release ARCHS=arm64 CODE_SIGN_IDENTITY=- 2>&1 | tee release-build.log
+              -destination 'generic/platform=macOS' -derivedDataPath release ARCHS=$ARCH CODE_SIGN_IDENTITY=- 2>&1 | tee release-build.log
             app=$(find release/Build/Products -maxdepth 2 -name Haoduoyu.app)
             codesign -d --entitlements - "$app" 2>/dev/null | grep -q com.apple.security.device.audio-input
           fi
