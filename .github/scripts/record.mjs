@@ -68,11 +68,26 @@ async function decode(file) {
   return {seconds: samples.length / 16000, blocks};
 }
 
-/** 真麦克风那一步放的是 440 赫兹：哪里没声，哪里音高不对。 */
+/** 真麦克风那一步放的是 440 赫兹：哪里没声，哪里音高不对。odd 是出毛病的地方：第几秒、多响、过零几次。 */
 async function listen(file) {
-  const {seconds, blocks} = await decode(file), middle = blocks.slice(1, -1);
+  const {seconds, blocks} = await decode(file), middle = blocks.slice(1, -1), loud = middle.map(block => Math.round(block.loud));
   return {seconds, windows: middle.length, silent: middle.filter(block => block.loud < 100).length,
-    wrong: middle.filter(block => block.loud >= 100 && Math.abs(block.crossings - 88) > 6).length};
+    wrong: middle.filter(block => block.loud >= 100 && Math.abs(block.crossings - 88) > 6).length,
+    loud: [Math.min(...loud), Math.max(...loud)],
+    odd: middle.map((block, index) => [(index + 1) / 10, Math.round(block.loud), block.crossings]).filter(([, loud, crossings]) => loud < 100 || Math.abs(crossings - 88) > 6).slice(0, 40)};
+}
+
+/** 摸底用：没走通时，把录音界面、两边系统的声音日志都记下来。 */
+async function inquire({ask, device}) {
+  const tell = async (what, find) => console.log(`${what}：${await find().catch(error => '没看到，' + String(error?.message ?? error).slice(0, 300))}`);
+  const lines = async (count, ...command) => '\n' + (await run(command[0], command.slice(1), {maxBuffer: 256 * 1024 * 1024, timeout: 120_000}).then(out => out.stdout, error => (error.stdout ?? '') + error.message)).split('\n').slice(-count).join('\n');
+  await tell('录音界面', async () => JSON.stringify(await ask(look)));
+  await tell('手机里存的', async () => JSON.stringify(await device.takes()));
+  await tell('电脑的输入和输出', () => lines(5, 'bash', '-c', 'SwitchAudioSource -c -t input; SwitchAudioSource -c -t output'));
+  await tell('模拟器里的日志', () => lines(120, 'xcrun', 'simctl', 'spawn', 'booted', 'log', 'show', '--last', '3m', '--style', 'compact', '--predicate',
+    'process == "Haoduoyu" AND (subsystem CONTAINS[c] "audio" OR subsystem CONTAINS[c] "avf" OR subsystem CONTAINS[c] "tcc" OR category CONTAINS[c] "audio")'));
+  await tell('电脑上的日志', () => lines(80, 'log', 'show', '--last', '3m', '--style', 'compact', '--predicate',
+    '(process CONTAINS[c] "SimAudio" OR process CONTAINS[c] "SimulatorTrampoline" OR process == "coreaudiod" OR process == "tccd") AND (messageType == error OR messageType == fault OR eventMessage CONTAINS[c] "BlackHole" OR eventMessage CONTAINS[c] "Microphone")'));
 }
 
 /**
@@ -95,6 +110,39 @@ async function track(file) {
   }
   return {seconds, start: best.start, worst};
 }
+
+const microphone = (name, after) => ({name, after, title: '真的麦克风代码：切到后台接着录，声音不断',
+  async act(tools) {
+    const {ask, picture, device} = tools;
+    const player = spawn('afplay', [process.env.HDY_LOOPBACK], {stdio: ['ignore', 'inherit', 'inherit']});
+    player.once('exit', (code, signal) => console.log('放声音的停了：' + (signal ?? code)));
+    try {
+      await start(tools);
+      await recorded(tools, 5);
+      await picture('10-microphone');
+      const [take] = await device.takes(), journal = device.recording(take.id, '1.aac-packets');
+      await device.leave();
+      await sleep(5000);
+      const before = (await stat(journal)).size;
+      await sleep(30_000);
+      const after = (await stat(journal)).size;
+      console.log(`切到后台 30 秒，多了 ${after - before} 字节`);
+      // 每秒 15.6 个包、每个包 256 字节上下，30 秒大约 120 KB。
+      must(after - before > 60_000, `切到后台以后没在录：30 秒只多了 ${after - before} 字节`);
+      await device.back();
+      await finish(tools);
+      const [done] = await device.takes(), heard = await listen(device.recording(take.id, '1.m4a'));
+      console.log('麦克风录到的：' + JSON.stringify(heard));
+      must(Math.abs(heard.seconds * 1000 - done.parts[0].duration) < 200, `时长对不上：记的 ${done.parts[0].duration}，文件 ${heard.seconds * 1000}`);
+      must(heard.seconds > 40, `只录到 ${heard.seconds} 秒`);
+      must(heard.silent + heard.wrong <= heard.windows * 0.02, `有断音或杂音：${heard.silent} 处没声，${heard.wrong} 处音高不对，共 ${heard.windows} 处`);
+      await ask(command('delete', take.id));
+    } catch (error) {
+      console.log('没走通：' + error.message);
+      await inquire(tools);
+      throw error;
+    } finally { player.kill(); }
+  }});
 
 export const recordingStages = [
   {name: '6-record', after: '2-reopen', title: '录音：暂停、继续、完成，每 5 分钟存一段', sound: 20,
@@ -232,31 +280,6 @@ export const recordingStages = [
       await until('删掉', async () => !(await device.takes()).some(take => take.id === kept.id));
       await ask(`location.assign('/?page=todos'); return true;`);
     }},
-  // 云端机器装了虚拟声卡才有这一步：电脑放出来的声音就是模拟器麦克风听到的。
-  ...(process.env.HDY_LOOPBACK ? [{name: '10-microphone', after: '9-signed-out', title: '真的麦克风代码：切到后台接着录，声音不断',
-    async act(tools) {
-      const {ask, picture, device} = tools;
-      const player = spawn('afplay', [process.env.HDY_LOOPBACK], {stdio: 'ignore'});
-      try {
-        await start(tools);
-        await recorded(tools, 5);
-        await picture('10-microphone');
-        const [take] = await device.takes(), journal = device.recording(take.id, '1.aac-packets');
-        await device.leave();
-        await sleep(5000);
-        const before = (await stat(journal)).size;
-        await sleep(30_000);
-        const after = (await stat(journal)).size;
-        // 每秒 15.6 个包、每个包 256 字节上下，30 秒大约 120 KB。
-        must(after - before > 60_000, `切到后台以后没在录：30 秒只多了 ${after - before} 字节`);
-        await device.back();
-        await finish(tools);
-        const [done] = await device.takes(), heard = await listen(device.recording(take.id, '1.m4a'));
-        console.log('麦克风录到的：' + JSON.stringify(heard));
-        must(Math.abs(heard.seconds * 1000 - done.parts[0].duration) < 200, `时长对不上：记的 ${done.parts[0].duration}，文件 ${heard.seconds * 1000}`);
-        must(heard.seconds > 40, `只录到 ${heard.seconds} 秒`);
-        must(heard.silent + heard.wrong <= heard.windows * 0.02, `有断音或杂音：${heard.silent} 处没声，${heard.wrong} 处音高不对，共 ${heard.windows} 处`);
-        await ask(command('delete', take.id));
-      } finally { player.kill(); }
-    }}] : []),
+  // 云端机器装了虚拟声卡才有这一步：电脑放出来的声音就是模拟器麦克风听到的。摸底时一轮录三遍，看稳不稳。
+  ...(process.env.HDY_LOOPBACK ? [microphone('10-microphone', '9-signed-out'), microphone('10-microphone-b', '10-microphone'), microphone('10-microphone-c', '10-microphone-b')] : []),
 ];
