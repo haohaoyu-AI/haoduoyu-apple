@@ -45,17 +45,22 @@ final class HomeScreenWalk: XCTestCase {
             note("no-circle")
             return XCTFail("桌面上没看到小组件里的圆圈")
         }
+        // 记下点的是哪一条：勾掉以后，它要从小组件上消失。
+        let ticked = circle.label
         circle.tap()
-        sleep(8)
+        let gone = within(40) { !sees(ticked) }
         note("ticked")
+        XCTAssert(gone, "点了圆圈，小组件上那一条还在")
     }
 
     func testStartFocusInWidget() throws {
         goHome()
         note("start")
         try tap(["开始专注"], in: [board.buttons, board.staticTexts])
-        sleep(8)
+        // 这一下是系统把 App 在后台叫起来去办的，办完小组件才换成“专注中”，比勾待办慢。
+        let changed = within(60) { sees("专注中") }
         note("focusing")
+        XCTAssert(changed, "点了开始专注，小组件没有变成“专注中”")
     }
 
     // MARK: 帮手
@@ -65,6 +70,20 @@ final class HomeScreenWalk: XCTestCase {
         sleep(2)
         XCUIDevice.shared.press(.home)
         sleep(2)
+    }
+
+    /// 桌面上现在有没有叫这个名字的东西。
+    private func sees(_ label: String) -> Bool {
+        board.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch.exists
+    }
+
+    /// 一秒看一次，最多等这么多秒。
+    private func within(_ seconds: Int, _ fine: () -> Bool) -> Bool {
+        for _ in 0..<seconds {
+            if fine() { return true }
+            sleep(1)
+        }
+        return fine()
     }
 
     private func tap(_ names: [String], in places: [XCUIElementQuery]? = nil) throws {
