@@ -8,15 +8,14 @@
 
 | 分支 | 里面是什么 | 验到哪一步 |
 | --- | --- | --- |
-| `main`（代码到 1d65600） | iPhone 版 1.0.0，Mac 版第一版 | 云端五项全过（run 51499471083）。从没发布过，也没在真的手机和电脑上装过 |
+| `main`（代码到 560219a） | iPhone 版 1.0.0，Mac 版第一版，走查会真的用上麦克风那段代码 | 云端五项全过（run 51575667238，合并前在分支上跑的，代码一样）。从没发布过，也没在真的手机和电脑上装过 |
 | `claude/widget-walk`（bb18616） | 让走查真的到桌面上点小组件 | 没合并。最后一轮（run 51530101994）iOS 27 全过，iOS 26 没过，见下面第 2 条 |
-| `claude/determined-hopper-v0c8me`（代码到 560219a） | 让走查真的用上麦克风那段代码 | 云端五项全过（run 51575667238），两台 iOS 的 `10-microphone` 都真的走了、过了。合并要主人决定，见下面第 1 条 |
 
-另外三条分支（`claude/ios-1.0`、`claude/mac-1.0`、`claude/minimal-shell`）的内容都已经在 `main` 里。
+另外四条分支（`claude/ios-1.0`、`claude/mac-1.0`、`claude/minimal-shell`、`claude/determined-hopper-v0c8me`）的内容都已经在 `main` 里。
 
 ## 没做完的
 
-1. **真麦克风那一步走查（`10-microphone`）：云端做完了，剩下的要真手机。** 改动在 `claude/determined-hopper-v0c8me` 上。
+1. **真麦克风那一步走查（`10-microphone`）：云端做完了，剩下的要真手机。** 已经合进 `main`。
    - **原来为什么没走：** 云端机器上没有 `SwitchAudioSource` 和 `sox`，准备那一步每次都失败，又标了 `continue-on-error`，所以少了一步也是绿的。现在 `.github/scripts/virtual-mic.sh` 把缺的装齐，`sudo killall coreaudiod` 以后就认得出声卡，不用重启。装不上，整项任务就算没过。
    - **怎么算过：** 开头电脑还没出声的那一截不算；平稳的时候，断音不超过 2%；切到后台和回来的那几秒，各允许缺 2 秒以内。
    - **最后一轮的数字：** 平稳的时候两台都是 0 处毛病。切换的时候，iOS 26 切走时有 1 秒没声或音高不对，回来没毛病；iOS 27 切走时 1 秒，回来时 1.4 秒。
